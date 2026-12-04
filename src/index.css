@@ -3,7 +3,7 @@
 @import "tailwindcss";
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   TAILWIND v4 — Semua konfigurasi tema ada di sini (tidak ada tailwind.config.js)
+   TAILWIND v4 - Semua konfigurasi tema ada di sini (tidak ada tailwind.config.js)
    Ref: https://tailwindcss.com/docs/v4-upgrade
 ───────────────────────────────────────────────────────────────────────────── */
 
@@ -185,7 +185,7 @@
   --color-purple-800: #6b21a8;
   --color-purple-900: #581c87;
 
-  /* ── Colors: Brand (✅ ZETECH — merah mengganti ungu default Horizon UI) ─ */
+  /* ── Colors: Brand (✅ ZETECH - merah mengganti ungu default Horizon UI) ─ */
   --color-brand-50: #ffeaea;
   --color-brand-100: #ffbdbd;
   --color-brand-200: #ff9090;
@@ -263,43 +263,47 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-gray-600);
-  border-radius: 4px;
+  background: #cbd5e1;
+  border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-brand-500);
+  background: #64748b;
+}
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a {
+  cursor: pointer;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   ZETECH ADMIN — Custom utility classes (Dev 2)
+   ZETECH ADMIN - Custom utility classes (Dev 2)
    Ditambahkan terpisah agar tidak konflik dengan Horizon UI di atas
 ───────────────────────────────────────────────────────────────────────────── */
 
 /* Card */
 .card {
-  background: var(--card-bg);
-  border-radius: 20px;
-  /* box-shadow: 0px 18px 40px rgba(112, 144, 176, 0.12); */
-  border: 1px solid var(--card-border);
+  background: #ffffff;
+  border-radius: 2px;
+  border: 1px solid #e2e8f0;
 }
 
 /* Primary button */
 .btn-primary {
-  background: linear-gradient(135deg, var(--zetech-blue), var(--zetech-accent));
-  color: white;
-  border-radius: 12px;
-  font-weight: 600;
-  /* box-shadow: 0px 4px 16px rgba(79, 142, 247, 0.35); */
-  transition: all 0.2s ease;
+  background: #2563eb;
+  color: #ffffff;
+  border-radius: 2px;
+  font-weight: 500;
+  transition: background-color 0.15s ease;
   cursor: pointer;
-  border: none;
+  border: 1px solid #2563eb;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 .btn-primary:hover {
-  transform: translateY(-1px);
-  /* box-shadow: 0px 8px 24px rgba(79, 142, 247, 0.45); */
+  background: #1d4ed8;
+  border-color: #1d4ed8;
 }
 
 /* Display font */
