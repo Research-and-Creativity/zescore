@@ -24,6 +24,43 @@ export default function RegistrationPage(): React.JSX.Element {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+
+    if (!/^\d{8,15}$/.test(leaderPhone.trim())) {
+      setError('No Telp ketua harus berupa angka (8-15 digit).')
+      return
+    }
+
+    const isValidHttpUrl = (val: string) => {
+      try {
+        const u = new URL(val.trim())
+        return u.protocol === 'http:' || u.protocol === 'https:'
+      } catch {
+        return false
+      }
+    }
+
+    if (!isValidHttpUrl(videoLink)) {
+      setError('Link Video harus berupa URL yang valid (http/https).')
+      return
+    }
+
+    if (!isValidHttpUrl(adminDocsLink)) {
+      setError('Link Dokumen Administrasi harus berupa URL yang valid (http/https).')
+      return
+    }
+
+    if (poster) {
+      const isAllowedType = poster.type === 'application/pdf' || poster.type.startsWith('image/')
+      if (!isAllowedType) {
+        setError('Poster harus berupa file PDF atau gambar (JPG, PNG, WEBP, dll).')
+        return
+      }
+      if (poster.size > 10 * 1024 * 1024) {
+        setError('Ukuran file Poster maksimal 10MB.')
+        return
+      }
+    }
+
     setSubmitting(true)
 
     try {
@@ -63,27 +100,21 @@ export default function RegistrationPage(): React.JSX.Element {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center">
-          <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl font-bold">
-            ✓
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900 mb-2">Pendaftaran Berhasil!</h1>
-          <p className="text-slate-600 text-sm mb-6">
-            Data karya expo untuk tim <span className="font-semibold">{teamName}</span> telah tersimpan dan menunggu verifikasi panitia.
+      <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-6 font-sans antialiased">
+        <div className="max-w-md w-full bg-white rounded-sm border border-slate-200 p-8 text-center">
+          <p className="text-xs font-mono uppercase tracking-widest text-blue-600 mb-2">
+            Terkirim
           </p>
-          <div className="flex gap-3 justify-center">
-            <button
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
-            >
-              Daftar Tim Lain
-            </button>
+          <h1 className="text-xl font-semibold text-[#060b19] mb-2">Pendaftaran Berhasil</h1>
+          <p className="text-sm text-slate-600 mb-6 leading-relaxed">
+            Data karya expo untuk tim <span className="font-semibold text-[#060b19]">{teamName}</span> telah tersimpan dan menunggu verifikasi panitia.
+          </p>
+          <div className="flex justify-center">
             <Link
-              to="/kiosk"
-              className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-100"
+              to="/"
+              className="px-5 py-2.5 rounded-sm bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
             >
-              Ke Kiosk
+              Kembali ke Beranda
             </Link>
           </div>
         </div>
@@ -92,15 +123,17 @@ export default function RegistrationPage(): React.JSX.Element {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10 px-4">
-      <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-        <div className="flex items-center justify-between mb-6">
+    <div className="min-h-screen bg-[#f8fafc] py-10 px-4 font-sans antialiased">
+      <div className="max-w-2xl mx-auto bg-white rounded-sm border border-slate-200 p-6 sm:p-8">
+        <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Pendaftaran Expo & Pendataan Karya</h1>
-            <p className="text-sm text-slate-500 mt-1">Lengkapi data tim, produk, dan dokumen pendukung.</p>
+            <p className="text-xs font-mono uppercase tracking-widest text-blue-600 mb-1">
+              Formulir Peserta
+            </p>
+            <h1 className="text-xl font-semibold text-[#060b19]">Pendaftaran Expo &amp; Pendataan Karya</h1>
           </div>
-          <Link to="/kiosk" className="text-sm text-indigo-600 hover:underline">
-            ← Kembali ke Kiosk
+          <Link to="/" className="text-xs font-medium text-slate-600 hover:text-[#060b19]">
+            &lt;- Beranda
           </Link>
         </div>
 
@@ -113,7 +146,9 @@ export default function RegistrationPage(): React.JSX.Element {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Nama Tim *</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Nama Tim <span className="text-red-600">*</span>
+              </label>
               <input
                 type="text"
                 required
@@ -123,7 +158,9 @@ export default function RegistrationPage(): React.JSX.Element {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Nama Produk *</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Nama Produk <span className="text-red-600">*</span>
+              </label>
               <input
                 type="text"
                 required
@@ -135,7 +172,9 @@ export default function RegistrationPage(): React.JSX.Element {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Deskripsi Singkat Produk *</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Deskripsi Singkat Produk <span className="text-red-600">*</span>
+            </label>
             <textarea
               required
               rows={3}
@@ -146,7 +185,9 @@ export default function RegistrationPage(): React.JSX.Element {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Nama MITRA *</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Nama MITRA <span className="text-red-600">*</span>
+            </label>
             <input
               type="text"
               required
@@ -159,7 +200,7 @@ export default function RegistrationPage(): React.JSX.Element {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Nama dan NIM Anggota 1 (Ketua) *
+                Nama dan NIM Anggota 1 (Ketua) <span className="text-red-600">*</span>
               </label>
               <input
                 type="text"
@@ -171,13 +212,16 @@ export default function RegistrationPage(): React.JSX.Element {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">No Telp (Ketua) *</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                No Telp (Ketua) <span className="text-red-600">*</span>
+              </label>
               <input
                 type="tel"
+                inputMode="numeric"
                 required
                 placeholder="08xxxxxxxxxx"
                 value={leaderPhone}
-                onChange={(e) => setLeaderPhone(e.target.value)}
+                onChange={(e) => setLeaderPhone(e.target.value.replace(/\D/g, ''))}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
@@ -223,7 +267,9 @@ export default function RegistrationPage(): React.JSX.Element {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Link Video *</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Link Video <span className="text-red-600">*</span>
+            </label>
             <input
               type="url"
               required
@@ -236,19 +282,19 @@ export default function RegistrationPage(): React.JSX.Element {
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Poster (A3) — PDF / Gambar (Maks 10MB)
+              Poster (A3) - PDF / Gambar (Maks 10MB)
             </label>
             <input
               type="file"
               accept=".pdf,image/*"
               onChange={(e) => setPoster(e.target.files?.[0] ?? null)}
-              className="w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+              className="w-full text-sm text-slate-600 border border-slate-300 rounded-sm bg-white p-1.5 file:mr-3 file:py-1.5 file:px-3 file:rounded-sm file:border file:border-slate-300 file:text-xs file:font-medium file:bg-slate-50 file:text-[#060b19] hover:file:border-blue-600 file:cursor-pointer"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Link Dokumen Administrasi (SRS, SDD, PDHUPL, BAST) *
+              Link Dokumen Administrasi (SRS, SDD, PDHUPL, BAST) <span className="text-red-600">*</span>
             </label>
             <input
               type="url"
@@ -263,7 +309,7 @@ export default function RegistrationPage(): React.JSX.Element {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 text-white font-medium text-sm hover:bg-indigo-700 disabled:opacity-50"
+            className="w-full py-2.5 px-4 rounded-sm bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm transition-colors disabled:opacity-50"
           >
             {submitting ? 'Mengirim...' : 'Kirim Pendaftaran Karya'}
           </button>

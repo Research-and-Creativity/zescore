@@ -1,4 +1,3 @@
-// src/features/kiosk/KioskSuccess.tsx
 import React, { useEffect, useState } from 'react'
 import { useKioskStore } from '@/store/useKioskStore'
 
@@ -8,8 +7,12 @@ const KioskSuccess: React.FC = () => {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCountdown(c => {
-        if (c <= 1) { clearInterval(timer); resetKiosk(); return 0 }
+      setCountdown((c) => {
+        if (c <= 1) {
+          clearInterval(timer)
+          resetKiosk()
+          return 0
+        }
         return c - 1
       })
     }, 1000)
@@ -19,43 +22,34 @@ const KioskSuccess: React.FC = () => {
   const isStudent = evaluator?.type === 'STUDENT'
 
   return (
-    <div className="w-full max-w-sm text-center">
-      <div className="bg-white rounded-3xl border border-slate-200 p-10 shadow-xl shadow-slate-200/50">
-        <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6"
-          style={{ background: 'linear-gradient(135deg, #16a34a, #4ade80)' }}>
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="20 6 9 17 4 12"/>
-          </svg>
-        </div>
-
-        <h2 className="text-2xl font-black text-slate-900 mb-2">
-          {isStudent ? 'Vote Tercatat! 🎉' : 'Penilaian Tersimpan! 🎉'}
-        </h2>
-        <p className="text-sm text-slate-500 mb-1">
-          Terima kasih, <span className="font-semibold text-slate-700">{evaluator?.name}</span>
+    <div className="w-full max-w-md bg-white border border-[#d6d6d0] rounded-sm p-8 text-center">
+      <p className="text-xs font-mono uppercase tracking-widest text-blue-600 mb-2">
+        Selesai
+      </p>
+      <h1 className="text-2xl font-semibold text-[#111111] mb-2">
+        {isStudent ? 'Vote Tercatat' : 'Penilaian Tersimpan'}
+      </h1>
+      <p className="text-sm text-[#555550] mb-1">
+        Terima kasih, <span className="font-medium text-[#111111]">{evaluator?.name}</span>.
+      </p>
+      {selectedTeam && (
+        <p className="text-sm text-[#555550] mb-6">
+          {isStudent ? 'Suara untuk' : 'Penilaian untuk'}{' '}
+          <span className="font-semibold text-[#111111]">{selectedTeam.teamName}</span>{' '}
+          berhasil disimpan.
         </p>
-        {selectedTeam && (
-          <p className="text-sm text-slate-500 mb-6">
-            {isStudent ? 'Suara kamu untuk' : 'Penilaian untuk'}{' '}
-            <span className="font-bold" style={{ color: 'var(--zetech-blue)' }}>{selectedTeam.teamName}</span>{' '}
-            berhasil disimpan.
-          </p>
-        )}
+      )}
 
-        <div className="flex flex-col items-center gap-2">
-          <div className="w-12 h-12 rounded-full border-4 flex items-center justify-center font-black text-xl"
-            style={{ borderColor: 'var(--zetech-accent)', color: 'var(--zetech-blue)' }}>
-            {countdown}
-          </div>
-          <p className="text-xs text-slate-400">Layar reset otomatis dalam {countdown} detik</p>
-        </div>
+      <p className="text-xs font-mono text-[#666660] mb-5">
+        Kembali otomatis dalam {countdown} detik
+      </p>
 
-        <button onClick={resetKiosk}
-          className="mt-6 w-full py-3 rounded-2xl text-sm font-bold text-white transition-all active:scale-[0.98]"
-          style={{ background: 'linear-gradient(135deg, var(--zetech-blue), var(--zetech-accent))' }}>
-          Reset Sekarang
-        </button>
-      </div>
+      <button
+        onClick={resetKiosk}
+        className="w-full bg-[#060b19] hover:bg-blue-600 text-white text-sm font-medium py-2.5 px-4 rounded-sm transition-colors"
+      >
+        Selesai Sekarang
+      </button>
     </div>
   )
 }

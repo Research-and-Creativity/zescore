@@ -12,7 +12,7 @@ interface AuthState {
 }
 
 // Auth store sekarang HANYA untuk Admin.
-// Kiosk (mesin kasir) bersifat publik dan tidak butuh auth sama sekali —
+// Kiosk (mesin kasir) bersifat publik dan tidak butuh auth sama sekali -
 // state-nya dikelola sepenuhnya oleh useKioskStore.
 export const useAuthStore = create<AuthState>()(
   persist(

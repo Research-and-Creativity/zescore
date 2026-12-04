@@ -1,346 +1,583 @@
-// src/features/admin/TeamPage.tsx
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/config/api'
 
 interface TeamData {
-    id: string
-    teamName: string
-    boothNumber: string
-    createdAt: string
-    _count: { assessments: number }
-}
-interface TeamForm { teamName: string; boothNumber: string; password: string }
-
-const MOCK: TeamData[] = [
-    { id: '1', teamName: 'Aqua Smart Monitor', boothNumber: 'A1', createdAt: new Date().toISOString(), _count: { assessments: 17 } },
-    { id: '2', teamName: 'EduBot Learning', boothNumber: 'A2', createdAt: new Date().toISOString(), _count: { assessments: 20 } },
-    { id: '3', teamName: 'WasteTrack IoT', boothNumber: 'B1', createdAt: new Date().toISOString(), _count: { assessments: 11 } },
-    { id: '4', teamName: 'HealthAlert System', boothNumber: 'B2', createdAt: new Date().toISOString(), _count: { assessments: 14 } },
-    { id: '5', teamName: 'AgriSense Platform', boothNumber: 'C1', createdAt: new Date().toISOString(), _count: { assessments: 9 } },
-    { id: '6', teamName: 'SmartParking Pro', boothNumber: 'C2', createdAt: new Date().toISOString(), _count: { assessments: 9 } },
-]
-
-const BOOTH_COLOR: Record<string, string> = {
-    A: '#4F8EF7', B: '#6366f1', C: '#0891b2', D: '#16a34a', E: '#d97706', F: '#dc2626'
-}
-const bc = (b: string) => BOOTH_COLOR[b?.charAt(0).toUpperCase()] ?? '#64748b'
-
-const fetchTeams = () => api.get<TeamData[]>('/admin/teams').then(r => r.data).catch(() => MOCK)
-
-// ─── Modal ──────────────────────────────────────────────────────────────────
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-            style={{ background: 'rgba(13,27,75,0.45)', backdropFilter: 'blur(4px)' }}>
-            <div className="card w-full max-w-md" style={{ background: 'var(--card-bg)' }}>
-                <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: '1px solid var(--card-border)' }}>
-                    <h3 className="font-bold text-display" style={{ color: 'var(--text-primary)' }}>{title}</h3>
-                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                        </svg>
-                    </button>
-                </div>
-                <div className="px-6 py-5">{children}</div>
-            </div>
-        </div>
-    )
+  id: string
+  teamName: string
+  boothNumber: string
+  createdAt: string
+  _count: { assessments: number }
 }
 
-function ConfirmModal({ name, onConfirm, onClose, loading }: { name: string; onConfirm: () => void; onClose: () => void; loading: boolean }) {
-    return (
-        <Modal title="Hapus Tim" onClose={onClose}>
-            <div className="text-center py-2">
-                <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4"
-                    style={{ background: '#FEF2F2' }}>
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#DC2626" strokeWidth="2">
-                        <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-                    </svg>
-                </div>
-                <p className="font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>Hapus <span className="text-red-600">"{name}"</span>?</p>
-                <p className="text-xs mb-6" style={{ color: 'var(--text-secondary)' }}>
-                    Semua data penilaian tim ini akan ikut terhapus dan tidak bisa dikembalikan.
-                </p>
-                <div className="flex gap-3">
-                    <button onClick={onClose} className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all"
-                        style={{ border: '2px solid var(--card-border)', color: 'var(--text-primary)' }}>
-                        Batal
-                    </button>
-                    <button onClick={onConfirm} disabled={loading} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all"
-                        style={{ background: '#DC2626', opacity: loading ? 0.6 : 1 }}>
-                        {loading ? 'Menghapus...' : 'Ya, Hapus'}
-                    </button>
-                </div>
-            </div>
-        </Modal>
-    )
+interface SubmissionData {
+  id: string
+  teamId: string | null
+  teamName: string
+  productName: string
+  productDescription: string
+  partnerName: string
+  leaderInfo: string
+  leaderPhone: string
+  members: string[]
+  videoLink: string
+  posterUrl: string | null
+  adminDocsLink: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  createdAt: string
+  team?: { id: string; teamName: string; boothNumber: string } | null
 }
 
-// ─── Form Modal (Add / Edit) ─────────────────────────────────────────────────
-function TeamFormModal({
-    mode, initial, onClose, onSubmit, loading, error,
+interface TeamForm {
+  teamName: string
+  boothNumber: string
+  password: string
+}
+
+const fetchTeams = () => api.get<TeamData[]>('/admin/teams').then((r) => r.data)
+const fetchSubmissions = () =>
+  api.get<{ data: SubmissionData[] }>('/submissions').then((r) => r.data.data)
+
+function Modal({
+  title,
+  onClose,
+  children,
 }: {
-    mode: 'add' | 'edit'
-    initial?: TeamData
-    onClose: () => void
-    onSubmit: (f: TeamForm) => void
-    loading: boolean
-    error: string
+  title: string
+  onClose: () => void
+  children: React.ReactNode
 }) {
-    const [form, setForm] = useState<TeamForm>({
-        teamName: initial?.teamName ?? '',
-        boothNumber: initial?.boothNumber ?? '',
-        password: '',
-    })
-
-    const set = (k: keyof TeamForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
-        setForm(f => ({ ...f, [k]: e.target.value }))
-
-    const inputStyle = {
-        border: '2px solid var(--card-border)',
-        background: 'var(--body-bg)',
-        color: 'var(--text-primary)',
-        borderRadius: 12,
-        padding: '10px 14px',
-        fontSize: 14,
-        width: '100%',
-        outline: 'none',
-        transition: 'border-color 0.15s',
-    }
-
-    return (
-        <Modal title={mode === 'add' ? 'Tambah Tim Baru' : 'Edit Tim'} onClose={onClose}>
-            <div className="space-y-4">
-                <div>
-                    <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-primary)' }}>Nama Tim</label>
-                    <input value={form.teamName} onChange={set('teamName')} placeholder="Contoh: SmartFarm IoT"
-                        style={inputStyle}
-                        onFocus={e => { e.target.style.borderColor = 'var(--zetech-accent)' }}
-                        onBlur={e => { e.target.style.borderColor = 'var(--card-border)' }}
-                    />
-                </div>
-                <div>
-                    <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-primary)' }}>Nomor Stand</label>
-                    <input value={form.boothNumber} onChange={set('boothNumber')} placeholder="Contoh: A1, B2, C1"
-                        style={inputStyle}
-                        onFocus={e => { e.target.style.borderColor = 'var(--zetech-accent)' }}
-                        onBlur={e => { e.target.style.borderColor = 'var(--card-border)' }}
-                    />
-                    <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>Huruf kapital + nomor, misal: A1, B2</p>
-                </div>
-                <div>
-                    <label className="block text-xs font-semibold mb-1.5" style={{ color: 'var(--text-primary)' }}>
-                        Password {mode === 'edit' && <span style={{ color: 'var(--text-secondary)', fontWeight: 400 }}>(kosongkan jika tidak diubah)</span>}
-                    </label>
-                    <input type="password" value={form.password} onChange={set('password')}
-                        placeholder={mode === 'add' ? 'Password untuk login kiosk' : '••••••••'}
-                        style={inputStyle}
-                        onFocus={e => { e.target.style.borderColor = 'var(--zetech-accent)' }}
-                        onBlur={e => { e.target.style.borderColor = 'var(--card-border)' }}
-                    />
-                </div>
-
-                {error && (
-                    <div className="text-xs px-4 py-3 rounded-xl" style={{ background: '#FEF2F2', color: '#DC2626' }}>
-                        {error}
-                    </div>
-                )}
-
-                <div className="flex gap-3 pt-1">
-                    <button onClick={onClose} className="flex-1 py-2.5 rounded-xl text-sm font-semibold"
-                        style={{ border: '2px solid var(--card-border)', color: 'var(--text-primary)' }}>
-                        Batal
-                    </button>
-                    <button
-                        onClick={() => onSubmit(form)}
-                        disabled={loading || !form.teamName || !form.boothNumber || (mode === 'add' && !form.password)}
-                        className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all"
-                        style={{ background: 'linear-gradient(135deg, var(--zetech-blue), var(--zetech-accent))', opacity: loading ? 0.7 : 1 }}
-                    >
-                        {loading ? 'Menyimpan...' : mode === 'add' ? 'Tambah Tim' : 'Simpan Perubahan'}
-                    </button>
-                </div>
-            </div>
-        </Modal>
-    )
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+      <div className="bg-white border border-slate-200 rounded-sm w-full max-w-lg max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 shrink-0">
+          <h3 className="text-sm font-semibold text-[#060b19]">{title}</h3>
+          <button
+            onClick={onClose}
+            className="text-xs font-mono text-slate-500 hover:text-[#060b19] px-1.5 py-0.5"
+          >
+            [X]
+          </button>
+        </div>
+        <div className="p-5 overflow-y-auto">{children}</div>
+      </div>
+    </div>
+  )
 }
 
-// ─── Main Page ───────────────────────────────────────────────────────────────
-export default function TeamsPage() {
-    const qc = useQueryClient()
-    const { data: teams = MOCK } = useQuery({ queryKey: ['admin-teams'], queryFn: fetchTeams, placeholderData: MOCK })
+export default function TeamPage() {
+  const queryClient = useQueryClient()
+  const [tab, setTab] = useState<'teams' | 'submissions'>('teams')
+  const [search, setSearch] = useState('')
+  const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null)
+  const [editingTeam, setEditingTeam] = useState<TeamData | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<TeamData | null>(null)
+  const [detailSub, setDetailSub] = useState<SubmissionData | null>(null)
+  const [approveTarget, setApproveTarget] = useState<SubmissionData | null>(null)
+  const [boothInput, setBoothInput] = useState('')
+  const [form, setForm] = useState<TeamForm>({ teamName: '', boothNumber: '', password: '' })
+  const [formError, setFormError] = useState<string | null>(null)
 
-    const [search, setSearch] = useState('')
-    const [modalMode, setModalMode] = useState<'add' | 'edit' | null>(null)
-    const [editTarget, setEditTarget] = useState<TeamData | null>(null)
-    const [deleteTarget, setDeleteTarget] = useState<TeamData | null>(null)
-    const [mutError, setMutError] = useState('')
+  const { data: teams = [], isLoading: loadingTeams } = useQuery({
+    queryKey: ['admin-teams'],
+    queryFn: fetchTeams,
+  })
 
-    const filtered = useMemo(() =>
-        teams.filter(t =>
-            (t.teamName ?? '').toLowerCase().includes(search.toLowerCase()) ||
-            (t.boothNumber ?? '').toLowerCase().includes(search.toLowerCase())
-        ), [teams, search])
+  const { data: submissions = [], isLoading: loadingSubs } = useQuery({
+    queryKey: ['admin-submissions'],
+    queryFn: fetchSubmissions,
+  })
 
-    const invalidate = () => qc.invalidateQueries({ queryKey: ['admin-teams'] })
+  const filteredTeams = useMemo(
+    () =>
+      teams.filter(
+        (t) =>
+          t.teamName.toLowerCase().includes(search.toLowerCase()) ||
+          t.boothNumber.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [teams, search],
+  )
 
-    // Add
-    const addMut = useMutation({
-        mutationFn: (f: TeamForm) => api.post('/admin/teams', f).then(r => r.data),
-        onSuccess: () => { invalidate(); setModalMode(null); setMutError('') },
-        onError: (e: unknown) => setMutError((e as { response?: { data?: { message?: string } } }).response?.data?.message ?? 'Gagal menambah tim.'),
-    })
+  const filteredSubs = useMemo(
+    () =>
+      submissions.filter(
+        (s) =>
+          s.teamName.toLowerCase().includes(search.toLowerCase()) ||
+          s.productName.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [submissions, search],
+  )
 
-    // Edit
-    const editMut = useMutation({
-        mutationFn: (f: TeamForm) => api.put(`/admin/teams/${editTarget!.id}`, f).then(r => r.data),
-        onSuccess: () => { invalidate(); setModalMode(null); setMutError('') },
-        onError: (e: unknown) => setMutError((e as { response?: { data?: { message?: string } } }).response?.data?.message ?? 'Gagal mengubah tim.'),
-    })
+  const createMut = useMutation({
+    mutationFn: (body: TeamForm) => api.post('/admin/teams', body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-teams'] })
+      setModalMode(null)
+    },
+    onError: (err: unknown) => {
+      setFormError(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+          'Gagal menambah tim.',
+      )
+    },
+  })
 
-    // Delete
-    const deleteMut = useMutation({
-        mutationFn: () => api.delete(`/admin/teams/${deleteTarget!.id}`),
-        onSuccess: () => { invalidate(); setDeleteTarget(null) },
-        onError: () => setDeleteTarget(null),
-    })
+  const updateMut = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Partial<TeamForm> }) =>
+      api.put(`/admin/teams/${id}`, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-teams'] })
+      setModalMode(null)
+    },
+    onError: (err: unknown) => {
+      setFormError(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+          'Gagal memperbarui tim.',
+      )
+    },
+  })
 
-    const openAdd = () => { setMutError(''); setModalMode('add') }
-    const openEdit = (t: TeamData) => { setMutError(''); setEditTarget(t); setModalMode('edit') }
-    const closeModal = () => { setModalMode(null); setEditTarget(null) }
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => api.delete(`/admin/teams/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-teams'] })
+      setDeleteTarget(null)
+    },
+  })
 
-    return (
-        <div className="space-y-5">
+  const statusMut = useMutation({
+    mutationFn: ({
+      id,
+      status,
+      boothNumber,
+    }: {
+      id: string
+      status: 'APPROVED' | 'REJECTED'
+      boothNumber?: string
+    }) => api.patch(`/submissions/${id}/status`, { status, boothNumber }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-submissions'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-teams'] })
+      setApproveTarget(null)
+      setBoothInput('')
+    },
+  })
 
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
-                <div className="relative">
-                    <svg className="absolute left-3 top-1/2 -translate-y-1/2" width="14" height="14"
-                        viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                        style={{ color: 'var(--text-secondary)' }}>
-                        <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-                    </svg>
-                    <input type="text" placeholder="Cari nama tim atau nomor stand..."
-                        value={search} onChange={e => setSearch(e.target.value)}
-                        className="pl-9 pr-4 py-2.5 text-sm rounded-xl outline-none transition-all"
-                        style={{ border: '2px solid var(--card-border)', background: 'var(--card-bg)', color: 'var(--text-primary)', width: 280 }}
-                        onFocus={e => { e.target.style.borderColor = 'var(--zetech-accent)' }}
-                        onBlur={e => { e.target.style.borderColor = 'var(--card-border)' }}
-                    />
-                </div>
-                <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold px-3 py-2 rounded-xl"
-                        style={{ background: 'var(--zetech-light)', color: 'var(--zetech-blue)' }}>
-                        {filtered.length} tim
-                    </span>
-                    <button onClick={openAdd}
-                        className="flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-xl text-white transition-all"
-                        style={{ background: 'linear-gradient(135deg, var(--zetech-blue), var(--zetech-accent))' }}>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-                        </svg>
-                        Tambah Tim
-                    </button>
-                </div>
-            </div>
+  const openCreate = () => {
+    setForm({ teamName: '', boothNumber: '', password: '' })
+    setFormError(null)
+    setEditingTeam(null)
+    setModalMode('create')
+  }
 
-            {/* Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                {filtered.map(team => {
-                    const color = bc(team.boothNumber)
-                    const assessCount = team._count?.assessments ?? 0
-                    return (
-                        <div key={team.id} className="card p-5 duration-200">
-                            <div className="flex items-start justify-between mb-4">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-11 h-11 rounded-2xl flex items-center justify-center text-white text-sm font-black text-display shrink-0"
-                                        style={{ background: `linear-gradient(135deg, ${color}, ${color}99)` }}>
-                                        {team.boothNumber}
-                                    </div>
-                                    <div>
-                                        <p className="font-semibold text-sm leading-tight" style={{ color: 'var(--text-primary)' }}>{team.teamName}</p>
-                                        <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>Stand {team.boothNumber}</p>
-                                    </div>
-                                </div>
-                                <span className="text-xs font-semibold px-2.5 py-1 rounded-full shrink-0"
-                                    style={{ background: assessCount > 0 ? '#DCFCE7' : '#FEF3C7', color: assessCount > 0 ? '#15803d' : '#92400e' }}>
-                                    {assessCount > 0 ? 'Aktif' : 'Belum dinilai'}
-                                </span>
-                            </div>
+  const openEdit = (t: TeamData) => {
+    setForm({ teamName: t.teamName, boothNumber: t.boothNumber, password: '' })
+    setFormError(null)
+    setEditingTeam(t)
+    setModalMode('edit')
+  }
 
-                            <div style={{ height: 1, background: 'var(--card-border)', marginBottom: 14 }} />
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setFormError(null)
+    if (modalMode === 'create') {
+      createMut.mutate(form)
+    } else if (modalMode === 'edit' && editingTeam) {
+      const payload: Partial<TeamForm> = {
+        teamName: form.teamName,
+        boothNumber: form.boothNumber,
+      }
+      if (form.password.trim()) payload.password = form.password
+      updateMut.mutate({ id: editingTeam.id, body: payload })
+    }
+  }
 
-                            <div className="grid grid-cols-2 gap-3 mb-4">
-                                <div className="rounded-xl p-3 text-center" style={{ background: 'var(--body-bg)' }}>
-                                    <p className="text-lg font-black text-display" style={{ color }}>{assessCount}</p>
-                                    <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>Penilaian</p>
-                                </div>
-                                <div className="rounded-xl p-3 text-center" style={{ background: 'var(--body-bg)' }}>
-                                    <p className="text-lg font-black text-display" style={{ color: 'var(--text-primary)' }}>
-                                        {new Date(team.createdAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })}
-                                    </p>
-                                    <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>Terdaftar</p>
-                                </div>
-                            </div>
+  const pendingCount = submissions.filter((s) => s.status === 'PENDING').length
 
-                            {/* Action buttons */}
-                            <div className="flex gap-2">
-                                <button onClick={() => openEdit(team)}
-                                    className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition-all"
-                                    style={{ border: '2px solid var(--card-border)', color: 'var(--text-primary)' }}
-                                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = 'var(--zetech-accent)'; (e.currentTarget as HTMLElement).style.color = 'var(--zetech-accent)' }}
-                                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = 'var(--card-border)'; (e.currentTarget as HTMLElement).style.color = 'var(--text-primary)' }}
-                                >
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                                    </svg>
-                                    Edit
-                                </button>
-                                <button onClick={() => setDeleteTarget(team)}
-                                    className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition-all"
-                                    style={{ border: '2px solid #FEE2E2', color: '#DC2626', background: '#FEF2F2' }}
-                                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#FEE2E2' }}
-                                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#FEF2F2' }}
-                                >
-                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                        <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-                                    </svg>
-                                    Hapus
-                                </button>
-                            </div>
-                        </div>
-                    )
-                })}
-
-                {filtered.length === 0 && (
-                    <div className="col-span-3 py-16 text-center" style={{ color: 'var(--text-secondary)' }}>
-                        <svg className="mx-auto mb-3 opacity-40" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                            <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-                        </svg>
-                        <p className="text-sm">Tidak ada tim yang cocok.</p>
-                    </div>
-                )}
-            </div>
-
-            {/* Modals */}
-            {modalMode === 'add' && (
-                <TeamFormModal mode="add" onClose={closeModal}
-                    onSubmit={f => addMut.mutate(f)}
-                    loading={addMut.isPending} error={mutError} />
-            )}
-            {modalMode === 'edit' && editTarget && (
-                <TeamFormModal mode="edit" initial={editTarget} onClose={closeModal}
-                    onSubmit={f => editMut.mutate(f)}
-                    loading={editMut.isPending} error={mutError} />
-            )}
-            {deleteTarget && (
-                <ConfirmModal name={deleteTarget.teamName}
-                    onConfirm={() => deleteMut.mutate()}
-                    onClose={() => setDeleteTarget(null)}
-                    loading={deleteMut.isPending} />
-            )}
+  return (
+    <div className="space-y-5">
+      {/* Header & Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-mono uppercase tracking-widest text-blue-600">
+            Manajemen Tim
+          </p>
+          <h1 className="text-xl font-semibold text-[#060b19]">
+            Tim Peserta ({teams.length})
+          </h1>
         </div>
-    )
+
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama tim atau stand..."
+            className="border border-slate-300 bg-white px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-blue-600 w-full sm:w-56"
+          />
+          <button
+            onClick={openCreate}
+            className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-sm transition-colors"
+          >
+            + Tambah Tim
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex border-b border-slate-200 gap-4">
+        <button
+          onClick={() => setTab('teams')}
+          className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
+            tab === 'teams'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-[#060b19]'
+          }`}
+        >
+          Tim Aktif ({teams.length})
+        </button>
+        <button
+          onClick={() => setTab('submissions')}
+          className={`pb-2.5 text-sm font-medium border-b-2 transition-colors ${
+            tab === 'submissions'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-[#060b19]'
+          }`}
+        >
+          Pendaftaran Masuk ({submissions.length})
+          {pendingCount > 0 && (
+            <span className="ml-1.5 text-xs font-mono bg-blue-600 text-white px-1.5 py-0.5 rounded-sm">
+              {pendingCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Tab 1: Teams Table */}
+      {tab === 'teams' ? (
+        <div className="bg-white border border-slate-200 rounded-sm overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-mono uppercase tracking-wider text-slate-500">
+                <th className="py-3 px-4">Stand</th>
+                <th className="py-3 px-4">Nama Tim</th>
+                <th className="py-3 px-4">Penilaian</th>
+                <th className="py-3 px-4">Terdaftar</th>
+                <th className="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-sm">
+              {loadingTeams ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                    Memuat data tim...
+                  </td>
+                </tr>
+              ) : filteredTeams.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                    Tidak ada tim ditemukan.
+                  </td>
+                </tr>
+              ) : (
+                filteredTeams.map((t) => (
+                  <tr key={t.id} className="hover:bg-slate-50/80">
+                    <td className="py-3 px-4">
+                      <span className="inline-block font-mono text-xs font-semibold bg-slate-100 text-[#060b19] border border-slate-300 px-2 py-0.5 rounded-sm">
+                        {t.boothNumber}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 font-medium text-[#060b19]">{t.teamName}</td>
+                    <td className="py-3 px-4 font-mono text-slate-600">
+                      {t._count?.assessments ?? 0}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-xs text-slate-500">
+                      {new Date(t.createdAt).toLocaleDateString('id-ID')}
+                    </td>
+                    <td className="py-3 px-4 text-right space-x-2">
+                      <button
+                        onClick={() => openEdit(t)}
+                        className="text-xs font-medium border border-slate-300 bg-white hover:border-blue-600 text-[#060b19] px-2.5 py-1 rounded-sm"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget(t)}
+                        className="text-xs font-medium border border-slate-300 bg-white hover:border-red-600 hover:bg-red-600 hover:text-white text-red-600 px-2.5 py-1 rounded-sm transition-colors"
+                      >
+                        Hapus
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        /* Tab 2: Submissions Table */
+        <div className="bg-white border border-slate-200 rounded-sm overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-mono uppercase tracking-wider text-slate-500">
+                <th className="py-3 px-4">Nama Tim</th>
+                <th className="py-3 px-4">Produk</th>
+                <th className="py-3 px-4">Ketua</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-sm">
+              {loadingSubs ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                    Memuat pendaftaran...
+                  </td>
+                </tr>
+              ) : filteredSubs.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                    Belum ada pendaftaran masuk.
+                  </td>
+                </tr>
+              ) : (
+                filteredSubs.map((s) => (
+                  <tr key={s.id} className="hover:bg-slate-50/80">
+                    <td className="py-3 px-4 font-medium text-[#060b19]">{s.teamName}</td>
+                    <td className="py-3 px-4 text-slate-700">{s.productName}</td>
+                    <td className="py-3 px-4 text-xs text-slate-600">{s.leaderInfo}</td>
+                    <td className="py-3 px-4">
+                      <span
+                        className={`inline-block text-xs font-mono px-2 py-0.5 rounded-sm border ${
+                          s.status === 'APPROVED'
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : s.status === 'REJECTED'
+                            ? 'bg-red-600 text-white border-red-600'
+                            : 'bg-slate-100 text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        {s.status}
+                        {s.team?.boothNumber ? ` (${s.team.boothNumber})` : ''}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right space-x-2">
+                      <button
+                        onClick={() => setDetailSub(s)}
+                        className="text-xs font-medium border border-slate-300 bg-white hover:border-blue-600 text-[#060b19] px-2.5 py-1 rounded-sm"
+                      >
+                        Detail
+                      </button>
+                      {s.status === 'PENDING' && (
+                        <button
+                          onClick={() => {
+                            setApproveTarget(s)
+                            setBoothInput('')
+                          }}
+                          className="text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-sm"
+                        >
+                          Approve
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Detail Submission Modal */}
+      {detailSub && (
+        <Modal title={`Detail Karya - ${detailSub.teamName}`} onClose={() => setDetailSub(null)}>
+          <div className="space-y-3 text-sm">
+            <div>
+              <p className="text-xs font-mono text-slate-500 uppercase">Produk</p>
+              <p className="font-medium text-[#060b19]">{detailSub.productName}</p>
+              <p className="text-slate-600 text-xs mt-0.5">{detailSub.productDescription}</p>
+            </div>
+            <div>
+              <p className="text-xs font-mono text-slate-500 uppercase">Mitra</p>
+              <p className="text-[#060b19]">{detailSub.partnerName}</p>
+            </div>
+            <div>
+              <p className="text-xs font-mono text-slate-500 uppercase">Ketua Kelompok</p>
+              <p className="text-[#060b19]">
+                {detailSub.leaderInfo} ({detailSub.leaderPhone})
+              </p>
+            </div>
+            {detailSub.members.length > 0 && (
+              <div>
+                <p className="text-xs font-mono text-slate-500 uppercase">Anggota</p>
+                <ul className="list-disc list-inside text-slate-700 text-xs space-y-0.5">
+                  {detailSub.members.map((m, i) => (
+                    <li key={i}>{m}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-200 text-xs">
+              <a
+                href={detailSub.videoLink}
+                target="_blank"
+                rel="noreferrer"
+                className="text-blue-600 hover:underline"
+              >
+                Link Video Demo -&gt;
+              </a>
+              <a
+                href={detailSub.adminDocsLink}
+                target="_blank"
+                rel="noreferrer"
+                className="text-blue-600 hover:underline"
+              >
+                Link Dokumen Administrasi -&gt;
+              </a>
+              {detailSub.posterUrl && (
+                <a
+                  href={`${import.meta.env.VITE_API_BASE_URL?.replace('/api/v1', '') || 'http://localhost:3005'}${detailSub.posterUrl}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-blue-600 hover:underline"
+                >
+                  Lihat File Poster A3 -&gt;
+                </a>
+              )}
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Approve Submission Modal */}
+      {approveTarget && (
+        <Modal title="Approve Pendaftaran" onClose={() => setApproveTarget(null)}>
+          <p className="text-sm text-slate-600 mb-4">
+            Masukkan nomor stand untuk tim{' '}
+            <span className="font-semibold text-[#060b19]">{approveTarget.teamName}</span> agar otomatis masuk ke daftar Tim Peserta:
+          </p>
+          <input
+            type="text"
+            placeholder="Contoh: D1"
+            value={boothInput}
+            onChange={(e) => setBoothInput(e.target.value)}
+            className="w-full border border-slate-300 px-3 py-2 text-sm rounded-sm mb-4 focus:outline-none focus:border-blue-600"
+          />
+          <div className="flex gap-2">
+            <button
+              onClick={() => setApproveTarget(null)}
+              className="flex-1 py-2 border border-slate-300 text-sm font-medium rounded-sm hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              disabled={!boothInput.trim() || statusMut.isPending}
+              onClick={() =>
+                statusMut.mutate({
+                  id: approveTarget.id,
+                  status: 'APPROVED',
+                  boothNumber: boothInput.trim(),
+                })
+              }
+              className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-sm disabled:opacity-40"
+            >
+              Approve &amp; Aktifkan
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {/* Create / Edit Modal */}
+      {modalMode && (
+        <Modal
+          title={modalMode === 'create' ? 'Tambah Tim Baru' : 'Edit Tim'}
+          onClose={() => setModalMode(null)}
+        >
+          {formError && (
+            <div className="mb-4 p-2.5 border border-red-300 bg-red-50 text-red-800 text-xs rounded-sm">
+              {formError}
+            </div>
+          )}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Nama Tim
+              </label>
+              <input
+                type="text"
+                required
+                value={form.teamName}
+                onChange={(e) => setForm({ ...form, teamName: e.target.value })}
+                className="w-full border border-slate-300 px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Nomor Stand
+              </label>
+              <input
+                type="text"
+                required
+                value={form.boothNumber}
+                onChange={(e) => setForm({ ...form, boothNumber: e.target.value })}
+                className="w-full border border-slate-300 px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-blue-600"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Password {modalMode === 'edit' && '(kosongkan jika tidak diubah)'}
+              </label>
+              <input
+                type="password"
+                required={modalMode === 'create'}
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                className="w-full border border-slate-300 px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-blue-600"
+              />
+            </div>
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setModalMode(null)}
+                className="flex-1 py-2 border border-slate-300 text-sm font-medium rounded-sm hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={createMut.isPending || updateMut.isPending}
+                className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-sm transition-colors disabled:opacity-50"
+              >
+                Simpan
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Delete Confirm Modal */}
+      {deleteTarget && (
+        <Modal title="Hapus Tim" onClose={() => setDeleteTarget(null)}>
+          <p className="text-sm text-slate-600 mb-5">
+            Yakin ingin menghapus tim{' '}
+            <span className="font-semibold text-[#060b19]">{deleteTarget.teamName}</span>?
+          </p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setDeleteTarget(null)}
+              className="flex-1 py-2 border border-slate-300 text-sm font-medium rounded-sm hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              onClick={() => deleteMut.mutate(deleteTarget.id)}
+              disabled={deleteMut.isPending}
+              className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-sm disabled:opacity-50"
+            >
+              Hapus
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
 }
