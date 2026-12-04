@@ -10,7 +10,9 @@ import DashboardPage from '@/features/admin/DashboardPage'
 import TeamsPage     from '@/features/admin/TeamPage'
 import UsersPage     from '@/features/admin/UsersPage'
 import RecapPage     from '@/features/admin/RecapPage'
-import KioskPage     from '@/features/kiosk/KioskPage'
+import KioskPage        from '@/features/kiosk/KioskPage'
+import RegistrationPage from '@/features/registration/RegistrationPage'
+import LandingPage      from '@/features/landing/LandingPage'
 
 import ProtectedRoute from '@/components/common/ProtectedRoute'
 
@@ -29,6 +31,9 @@ function App(): React.JSX.Element {
           {/* Kiosk — publik, tanpa auth. Mesin kasir bebas diakses siapa saja. */}
           <Route path="/kiosk" element={<KioskLayout><KioskPage /></KioskLayout>} />
 
+          {/* Pendaftaran Expo & Pendataan Karya — publik */}
+          <Route path="/register" element={<RegistrationPage />} />
+
           {/* Admin — protected */}
           <Route element={<ProtectedRoute />}>
             <Route path="/admin" element={<AdminLayout />}>
@@ -40,9 +45,9 @@ function App(): React.JSX.Element {
             </Route>
           </Route>
 
-          {/* Default landing -> langsung ke kiosk (mesin kasir publik) */}
-          <Route path="/" element={<Navigate to="/kiosk" replace />} />
-          <Route path="*" element={<Navigate to="/kiosk" replace />} />
+          {/* Landing page utama */}
+          <Route path="/" element={<LandingPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>
