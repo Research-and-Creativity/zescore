@@ -15,7 +15,7 @@ export default function RegistrationPage(): React.JSX.Element {
   const [member5, setMember5] = useState('')
   const [videoLink, setVideoLink] = useState('')
   const [adminDocsLink, setAdminDocsLink] = useState('')
-  const [poster, setPoster] = useState<File | null>(null)
+  const [posterUrl, setPosterUrl] = useState('')
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -49,42 +49,29 @@ export default function RegistrationPage(): React.JSX.Element {
       return
     }
 
-    if (poster) {
-      const isAllowedType = poster.type === 'application/pdf' || poster.type.startsWith('image/')
-      if (!isAllowedType) {
-        setError('Poster harus berupa file PDF atau gambar (JPG, PNG, WEBP, dll).')
-        return
-      }
-      if (poster.size > 10 * 1024 * 1024) {
-        setError('Ukuran file Poster maksimal 10MB.')
-        return
-      }
+    if (posterUrl.trim() && !isValidHttpUrl(posterUrl)) {
+      setError('Link Poster (A3) harus berupa URL yang valid (http/https).')
+      return
     }
 
     setSubmitting(true)
 
     try {
-      const formData = new FormData()
-      formData.append('teamName', teamName)
-      formData.append('productName', productName)
-      formData.append('productDescription', productDescription)
-      formData.append('partnerName', partnerName)
-      formData.append('leaderInfo', leaderInfo)
-      formData.append('leaderPhone', leaderPhone)
-
       const members = [member2, member3, member4, member5]
         .map((m) => m.trim())
         .filter(Boolean)
-      formData.append('members', JSON.stringify(members))
 
-      formData.append('videoLink', videoLink)
-      formData.append('adminDocsLink', adminDocsLink)
-      if (poster) {
-        formData.append('poster', poster)
-      }
-
-      await api.post('/submissions', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      await api.post('/submissions', {
+        teamName,
+        productName,
+        productDescription,
+        partnerName,
+        leaderInfo,
+        leaderPhone,
+        members,
+        videoLink,
+        adminDocsLink,
+        posterUrl: posterUrl.trim() || null,
       })
 
       setSuccess(true)
@@ -282,13 +269,14 @@ export default function RegistrationPage(): React.JSX.Element {
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Poster (A3) - PDF / Gambar (Maks 10MB)
+              Link Poster (A3) - Google Drive
             </label>
             <input
-              type="file"
-              accept=".pdf,image/*"
-              onChange={(e) => setPoster(e.target.files?.[0] ?? null)}
-              className="w-full text-sm text-slate-600 border border-slate-300 rounded-sm bg-white p-1.5 file:mr-3 file:py-1.5 file:px-3 file:rounded-sm file:border file:border-slate-300 file:text-xs file:font-medium file:bg-slate-50 file:text-[#060b19] hover:file:border-blue-600 file:cursor-pointer"
+              type="url"
+              placeholder="https://drive.google.com/..."
+              value={posterUrl}
+              onChange={(e) => setPosterUrl(e.target.value)}
+              className="w-full rounded-sm border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-blue-600"
             />
           </div>
 
