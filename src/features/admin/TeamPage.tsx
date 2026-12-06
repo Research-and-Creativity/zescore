@@ -367,7 +367,7 @@ export default function TeamPage() {
                       >
                         Detail
                       </button>
-                      {s.status === 'PENDING' && (
+                      {(s.status === 'PENDING' || (s.status === 'APPROVED' && !s.teamId)) && (
                         <button
                           onClick={() => {
                             setApproveTarget(s)
@@ -375,7 +375,7 @@ export default function TeamPage() {
                           }}
                           className="text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-sm"
                         >
-                          Approve
+                          {s.status === 'APPROVED' ? 'Aktifkan Ulang' : 'Approve'}
                         </button>
                       )}
                     </td>
@@ -435,12 +435,12 @@ export default function TeamPage() {
               </a>
               {detailSub.posterUrl && (
                 <a
-                  href={`${import.meta.env.VITE_API_BASE_URL?.replace('/api/v1', '') || 'http://localhost:3005'}${detailSub.posterUrl}`}
+                  href={detailSub.posterUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="text-blue-600 hover:underline"
                 >
-                  Lihat File Poster A3 -&gt;
+                  Link Poster A3 -&gt;
                 </a>
               )}
             </div>
