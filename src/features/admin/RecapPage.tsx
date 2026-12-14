@@ -2,56 +2,21 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import * as XLSX from 'xlsx'
 import api from '@/config/api'
-
-type SubmissionStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
-
-interface RecapEntry {
-  teamId: string
-  teamName: string
-  boothNumber: string
-  status: SubmissionStatus | null
-  isManual: boolean
-  votesPoster: number
-  votesProduct: number
-  totalVotes: number
-  assessorCount: number
-  avgPoster: number
-  avgProduct: number
-  avgTotalScore: number
-  posterScoreCount: number
-  productScoreCount: number
-  isScored: boolean
-  mainRank: number | null
-  posterVoteRank: number | null
-  productVoteRank: number | null
-  overallVoteRank: number | null
-  isPosterFavorite: boolean
-  isProductFavorite: boolean
-  isOverallFavorite: boolean
-}
-
-type SortKey =
-  | 'mainRank'
-  | 'boothNumber'
-  | 'teamName'
-  | 'status'
-  | 'assessorCount'
-  | 'votesPoster'
-  | 'votesProduct'
-  | 'totalVotes'
-  | 'avgPoster'
-  | 'avgProduct'
-  | 'avgTotalScore'
-
-type VoteRankKey = 'posterVoteRank' | 'productVoteRank' | 'overallVoteRank'
+import {
+  buildRecapRows,
+  buildVoteRows,
+  formatScore,
+  getKeteranganLabels,
+  getTopFavorites,
+  sortRecap,
+  STATUS_LABEL,
+  type RecapEntry,
+  type SortKey,
+  type SubmissionStatus,
+  type VoteRankKey,
+} from './recap.utils'
 
 const fetchRecap = () => api.get<RecapEntry[]>('/admin/recap').then((r) => r.data)
-
-const STATUS_LABEL: Record<SubmissionStatus, string> = {
-  PENDING: 'Menunggu',
-  APPROVED: 'Disetujui',
-  REJECTED: 'Ditolak',
-}
 
 const STATUS_STYLE: Record<SubmissionStatus, string> = {
   PENDING: 'border-amber-300 bg-amber-50 text-amber-700',
@@ -73,48 +38,6 @@ const getBadgeStyle = (label: string): string => {
   if (label.startsWith('Favorit')) return 'border-blue-300 bg-blue-50 text-blue-700'
   return 'border-slate-200 bg-slate-50 text-slate-500'
 }
-
-const compareBooth = (a: string, b: string): number => {
-  const na = Number(a)
-  const nb = Number(b)
-  if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb
-  return a.localeCompare(b)
-}
-
-const getKeteranganLabels = (entry: RecapEntry): string[] => {
-  const labels: string[] = []
-  if (entry.mainRank != null && entry.mainRank <= 3) {
-    labels.push(`Juara ${entry.mainRank}`)
-  }
-  if (entry.isPosterFavorite) labels.push('Favorit Poster')
-  if (entry.isProductFavorite) labels.push('Favorit Product')
-  if (entry.isOverallFavorite) labels.push('Favorit Keseluruhan')
-  if (!entry.isScored) labels.push('Belum dinilai')
-  return labels
-}
-
-const buildKeterangan = (entry: RecapEntry): string => {
-  const labels = getKeteranganLabels(entry)
-  return labels.length > 0 ? labels.join('; ') : '-'
-}
-
-const buildVoteKeterangan = (entry: RecapEntry): string => {
-  const labels: string[] = []
-  if (entry.isPosterFavorite) labels.push('Favorit Poster')
-  if (entry.isProductFavorite) labels.push('Favorit Product')
-  if (entry.isOverallFavorite) labels.push('Favorit Keseluruhan')
-  if (labels.length > 0) return labels.join('; ')
-  return entry.totalVotes === 0 ? 'Belum ada vote' : '-'
-}
-
-const formatScore = (value: number, count: number): number | string =>
-  count > 0 ? Number(value.toFixed(1)) : '-'
-
-const getTopFavorites = (entries: RecapEntry[], key: VoteRankKey): RecapEntry[] =>
-  entries
-    .filter((entry) => entry[key] != null)
-    .sort((a, b) => (a[key] as number) - (b[key] as number))
-    .slice(0, 3)
 
 function SortableTh({
   label,
@@ -217,45 +140,10 @@ export default function RecapPage() {
     refetchOnWindowFocus: true,
   })
 
-  const sorted = useMemo(() => {
-    const query = search.toLowerCase()
-    const filtered = recap.filter(
-      (entry) =>
-        entry.teamName.toLowerCase().includes(query) ||
-        entry.boothNumber.toLowerCase().includes(query),
-    )
-
-    return [...filtered].sort((a, b) => {
-      if (sortKey === 'mainRank') {
-        const aRank = a.mainRank
-        const bRank = b.mainRank
-        if (aRank == null && bRank == null) {
-          return compareBooth(a.boothNumber, b.boothNumber)
-        }
-        if (aRank == null) return 1
-        if (bRank == null) return -1
-        return (aRank - bRank) * (sortAsc ? 1 : -1)
-      }
-
-      const av = a[sortKey]
-      const bv = b[sortKey]
-      // Nilai kosong selalu di bawah, apa pun arah sort-nya.
-      if (av == null && bv == null) {
-        return compareBooth(a.boothNumber, b.boothNumber)
-      }
-      if (av == null) return 1
-      if (bv == null) return -1
-
-      const direction = sortAsc ? 1 : -1
-      if (typeof av === 'string' || typeof bv === 'string') {
-        return (
-          String(av).localeCompare(String(bv), 'id', { numeric: true }) *
-          direction
-        )
-      }
-      return (Number(av) - Number(bv)) * direction
-    })
-  }, [recap, search, sortKey, sortAsc])
+  const sorted = useMemo(
+    () => sortRecap(recap, search, sortKey, sortAsc),
+    [recap, search, sortKey, sortAsc],
+  )
 
   const posterFavorites = useMemo(
     () => getTopFavorites(recap, 'posterVoteRank'),
@@ -286,46 +174,8 @@ export default function RecapPage() {
   }
 
   const handleExport = () => {
-    const mainSorted = [...recap].sort((a, b) => {
-      const aRank = a.mainRank ?? Number.POSITIVE_INFINITY
-      const bRank = b.mainRank ?? Number.POSITIVE_INFINITY
-      if (aRank !== bRank) return aRank - bRank
-      return compareBooth(a.boothNumber, b.boothNumber)
-    })
-
-    const recapRows = mainSorted.map((entry) => ({
-      'Rank Dosen': entry.mainRank ?? '-',
-      Stand: entry.boothNumber,
-      'Nama Tim': entry.teamName,
-      Status: entry.status ? STATUS_LABEL[entry.status] : 'Manual',
-      'Juri Dosen': entry.assessorCount,
-      'Vote Poster': entry.votesPoster,
-      'Vote Product': entry.votesProduct,
-      'Total Vote': entry.totalVotes,
-      'Nilai Poster': formatScore(entry.avgPoster, entry.posterScoreCount),
-      'Nilai Product': formatScore(entry.avgProduct, entry.productScoreCount),
-      'Nilai Akhir': entry.isScored ? entry.avgTotalScore : '-',
-      Keterangan: buildKeterangan(entry),
-    }))
-
-    const voteSorted = [...recap].sort((a, b) => {
-      const aRank = a.overallVoteRank ?? Number.POSITIVE_INFINITY
-      const bRank = b.overallVoteRank ?? Number.POSITIVE_INFINITY
-      if (aRank !== bRank) return aRank - bRank
-      return compareBooth(a.boothNumber, b.boothNumber)
-    })
-
-    const voteRows = voteSorted.map((entry) => ({
-      'Peringkat Vote': entry.overallVoteRank ?? '-',
-      Stand: entry.boothNumber,
-      'Nama Tim': entry.teamName,
-      'Total Vote': entry.totalVotes,
-      'Peringkat Poster': entry.posterVoteRank ?? '-',
-      'Vote Poster': entry.votesPoster,
-      'Peringkat Product': entry.productVoteRank ?? '-',
-      'Vote Product': entry.votesProduct,
-      Keterangan: buildVoteKeterangan(entry),
-    }))
+    const recapRows = buildRecapRows(recap)
+    const voteRows = buildVoteRows(recap)
 
     const recapSheet = XLSX.utils.json_to_sheet(recapRows)
     recapSheet['!cols'] = [
