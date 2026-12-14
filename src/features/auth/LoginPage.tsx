@@ -77,7 +77,7 @@ export default function LoginPage() {
                 type="text"
                 required
                 autoFocus
-                placeholder="admin_zetech"
+                placeholder="Masukkan ID Admin"
                 value={form.identifier}
                 onChange={(e) => setForm({ ...form, identifier: e.target.value })}
                 className="w-full border border-[#d6d6d0] bg-white px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-[#111111]"

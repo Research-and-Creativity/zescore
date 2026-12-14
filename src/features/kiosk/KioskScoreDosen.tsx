@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useKioskStore } from "@/store/useKioskStore";
 import api from "@/config/api";
+import { toast } from "@/utils/toast";
 
 const KioskScoreDosen: React.FC = () => {
   const {
@@ -46,12 +47,20 @@ const KioskScoreDosen: React.FC = () => {
       });
       const nextRemaining = remaining.filter((c) => c !== selectedCategory);
       setRemaining(nextRemaining);
+      toast({
+        message: `Nilai ${selectedCategory} untuk ${selectedTeam.teamName} berhasil disimpan (${numScore}).`,
+        type: "success",
+      });
       setConfirm(false);
       setStep("SUCCESS");
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })
         .response?.data?.message;
       setError(msg ?? "Gagal menyimpan nilai.");
+      toast({
+        message: `Gagal menyimpan nilai: ${msg ?? "Error"}`,
+        type: "error",
+      });
       setConfirm(false);
     } finally {
       setLoading(false);

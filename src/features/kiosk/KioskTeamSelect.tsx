@@ -18,6 +18,9 @@ const KioskTeamSelect: React.FC = () => {
   const { data: teams = [], isLoading } = useQuery({
     queryKey: ['kiosk-teams'],
     queryFn: fetchTeams,
+    // Tim yang baru ditolak admin langsung hilang dari grid kiosk.
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   })
 
   if (!evaluator) return null

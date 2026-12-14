@@ -62,6 +62,10 @@ export default function UsersPage() {
   const { data: users = [], isLoading } = useQuery({
     queryKey: ['admin-users'],
     queryFn: fetchUsers,
+    // Polling ringan supaya angka penilaian ikut update saat kiosk dipakai
+    // di device lain (sebelumnya halaman ini tidak pernah refresh otomatis).
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
   })
 
   const filtered = useMemo(() => {
@@ -198,7 +202,7 @@ export default function UsersPage() {
               <th className="py-3 px-4">NIM / NIDN</th>
               <th className="py-3 px-4">Nama</th>
               <th className="py-3 px-4">Role</th>
-              <th className="py-3 px-4">Penilaian</th>
+              <th className="py-3 px-4">Vote / Penilaian</th>
               <th className="py-3 px-4 text-right">Aksi</th>
             </tr>
           </thead>
@@ -232,7 +236,19 @@ export default function UsersPage() {
                     </span>
                   </td>
                   <td className="py-3 px-4 font-mono text-slate-600">
-                    {u._count?.assessments ?? 0}x
+                    {u.role === 'STUDENT' ? (
+                      <span
+                        className={
+                          (u._count?.assessments ?? 0) >= 2
+                            ? 'text-emerald-600 font-semibold'
+                            : undefined
+                        }
+                      >
+                        {u._count?.assessments ?? 0}/2 vote
+                      </span>
+                    ) : (
+                      <span>{u._count?.assessments ?? 0}x nilai</span>
+                    )}
                   </td>
                   <td className="py-3 px-4 text-right space-x-2">
                     <button

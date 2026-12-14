@@ -21,6 +21,7 @@ interface DashboardStats {
   totalTeams: number;
   totalVoters: number;
   totalAssessors: number;
+  totalScores: number;
   avgScoreAll: number;
 }
 interface BarEntry {
@@ -29,55 +30,41 @@ interface BarEntry {
   votes: number;
 }
 
-// ─── Fallback mock (hanya tampil saat BE belum ready) ─────────────────────────
-const MOCK_STATS: DashboardStats = {
-  totalTeams: 0,
-  totalVoters: 0,
-  totalAssessors: 0,
-  avgScoreAll: 0,
-};
-const MOCK_BAR: BarEntry[] = [];
-
 // ─── Fetchers ─────────────────────────────────────────────────────────────────
 const fetchStats = () =>
   api
     .get<DashboardStats>("/admin/stats")
-    .then((r) => r.data)
-    .catch(() => MOCK_STATS);
+    .then((r) => r.data);
+
 const fetchScores = () =>
   api
     .get<BarEntry[]>("/admin/scores/bar")
-    .then((r) => r.data)
-    .catch(() => MOCK_BAR);
+    .then((r) => r.data);
 
 // ─── Pie data - selaras dengan tema zetech.id ────────────────────────────────
 const PIE_COLORS = ["#2563eb", "#38bdf8"];
 
 export default function DashboardPage() {
-  const { data: stats = MOCK_STATS, isLoading: loadingStats } = useQuery({
+  const { data: stats, isLoading: loadingStats } = useQuery({
     queryKey: ["dashboard-stats"],
     queryFn: fetchStats,
-    placeholderData: MOCK_STATS,
     refetchInterval: 30_000,
   });
 
-  const { data: barData = MOCK_BAR, isLoading: loadingBar } = useQuery({
+  const { data: barData, isLoading: loadingBar } = useQuery({
     queryKey: ["dashboard-scores"],
     queryFn: fetchScores,
-    placeholderData: MOCK_BAR,
     refetchInterval: 30_000,
   });
 
-  const s = stats ?? MOCK_STATS;
-  const b = barData ?? MOCK_BAR;
-
   // Pie chart dari data aktual
-  const pieData = [
-    { name: "Vote Mahasiswa", value: s.totalVoters },
-    { name: "Penilaian Dosen", value: s.totalAssessors },
-  ].filter((d) => d.value > 0);
-
-  const isEmpty = b.length === 0;
+  // Bandingkan jumlah aksi yang setara: baris vote vs baris penilaian dosen.
+  const pieData = stats
+    ? [
+        { name: "Vote Mahasiswa", value: stats.totalVoters },
+        { name: "Penilaian Dosen", value: stats.totalScores },
+      ].filter((d) => d.value > 0)
+    : [];
 
   const queryClient = useQueryClient();
 
@@ -136,7 +123,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
           label="Total Tim"
-          value={loadingStats ? "-" : s.totalTeams}
+          value={loadingStats ? "-" : (stats?.totalTeams ?? 0)}
           sub="Tim terdaftar"
           color="#1B3FA0,#4F8EF7"
           icon={
@@ -157,7 +144,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Vote Mahasiswa"
-          value={loadingStats ? "-" : s.totalVoters}
+          value={loadingStats ? "-" : (stats?.totalVoters ?? 0)}
           sub="Suara masuk"
           color="#6366f1,#a78bfa"
           icon={
@@ -176,7 +163,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Dosen Juri Aktif"
-          value={loadingStats ? "-" : s.totalAssessors}
+          value={loadingStats ? "-" : (stats?.totalAssessors ?? 0)}
           sub="Sudah menilai"
           color="#0891b2,#22d3ee"
           icon={
@@ -197,7 +184,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label="Rata-rata Nilai"
-          value={loadingStats ? "-" : (s.avgScoreAll ?? 0).toFixed(1)}
+          value={loadingStats ? "-" : (stats?.avgScoreAll ?? 0).toFixed(1)}
           sub="Seluruh penilaian dosen"
           color="#16a34a,#4ade80"
           icon={
@@ -260,7 +247,7 @@ export default function DashboardPage() {
                 <path d="M21 12a9 9 0 1 1-6.219-8.56" />
               </svg>
             </div>
-          ) : isEmpty ? (
+          ) : barData?.length === 0 ? (
             <div
               className="h-60 flex flex-col items-center justify-center gap-2"
               style={{ color: "var(--text-secondary)" }}
@@ -283,7 +270,7 @@ export default function DashboardPage() {
           ) : (
             <ResponsiveContainer width="100%" height={240}>
               <BarChart
-                data={b}
+                data={barData}
                 margin={{ top: 4, right: 4, left: -20, bottom: 0 }}
               >
                 <CartesianGrid
@@ -406,7 +393,7 @@ export default function DashboardPage() {
           >
             Total:{" "}
             <strong style={{ color: "var(--text-primary)" }}>
-              {s.totalVoters + s.totalAssessors}
+              {(stats?.totalVoters ?? 0) + (stats?.totalScores ?? 0)}
             </strong>{" "}
             partisipasi
           </p>
@@ -447,7 +434,7 @@ export default function DashboardPage() {
               <path d="M21 12a9 9 0 1 1-6.219-8.56" />
             </svg>
           </div>
-        ) : isEmpty ? (
+        ) : barData?.length === 0 ? (
           <div
             className="h-44 flex flex-col items-center justify-center gap-2"
             style={{ color: "var(--text-secondary)" }}
@@ -457,7 +444,7 @@ export default function DashboardPage() {
         ) : (
           <ResponsiveContainer width="100%" height={180}>
             <BarChart
-              data={b}
+              data={barData}
               margin={{ top: 4, right: 4, left: -20, bottom: 0 }}
             >
               <CartesianGrid

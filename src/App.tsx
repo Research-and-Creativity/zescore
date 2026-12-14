@@ -13,6 +13,7 @@ import RecapPage from "@/features/admin/RecapPage";
 import KioskPage from "@/features/kiosk/KioskPage";
 import RegistrationPage from "@/features/registration/RegistrationPage";
 import LandingPage from "@/features/landing/LandingPage";
+import { ToastContainer } from "@/utils/ToastContainer";
 
 import ProtectedRoute from "@/components/common/ProtectedRoute";
 
@@ -24,6 +25,8 @@ function App(): React.JSX.Element {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
+        {/* Toast global - dirender di semua halaman */}
+        <ToastContainer />
         <Routes>
           {/* Login khusus Admin */}
           <Route path="/login" element={<LoginPage />} />
@@ -44,10 +47,7 @@ function App(): React.JSX.Element {
           {/* Admin - protected */}
           <Route element={<ProtectedRoute />}>
             <Route path="/admin" element={<AdminLayout />}>
-              <Route
-                index
-                element={<Navigate to="/admin/dashboard" replace />}
-              />
+              <Route index element={<Navigate to="/admin/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="teams" element={<TeamsPage />} />
               <Route path="users" element={<UsersPage />} />
