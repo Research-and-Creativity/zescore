@@ -133,3 +133,57 @@ npm run preview
 
 - Pastikan **backend sudah berjalan** sebelum membuka frontend.
 - File `.env` **tidak boleh** di-_commit_ ke repository. Pastikan sudah terdaftar di `.gitignore`.
+
+---
+
+## 📦 Phase 2: Development Updates (Sedang Dikerjakan)
+
+Phase 2 adalah fase perbaikan dan fitur tambahan untuk menjaga project **ZeScore** tetap "mantap and bagus" sebelum ekspos. Perubahan utama meliputi:
+
+### **Phase 2.1: Sistem Voucher Penilaian**
+- **Fitur:** Mahasiswa hanya bisa vote 2 kategori total (dari poster/product)
+- **Implementasi:** Tracking `votesRemaining` di `useKioskStore`, auto-reset saat user baru masukin NIM
+- **Kode:** `src/store/useKioskStore.ts`, `src/features/kiosk/KioskCategorySelect.tsx`
+
+### **Phase 2.2: Improvements UX & Antarmuka**
+- **Progress Indicator:** Menampilkan langkah 1-5 di header kiosk
+- **Toast Notifications:** Notifikasi sukses/error yang otomatis menghilang (3 detik)
+- **Global Toast Route:** Menampilkan notifikasi dari mana pun di aplikasi
+- **Kode:** `src/layouts/KioskLayout.tsx`, `src/utils/toast.ts`, `src/App.tsx`
+
+### **Phase 2.3: Data & Backend Reliability**
+- **Remove Mock Data:** Dashboard sepenuhnya pakai API nyata dari backend
+- **Type-Safe Queries:** React Query tanpa `placeholderData` mock
+- **Kode:** `src/features/admin/DashboardPage.tsx`
+
+### **Phase 2.4: Features untuk Expo 1 Hari**
+- **Ranking Juara 1/2/3:** Terdapat di tabel rekap dengan warna emas/perak/perunggu
+- **Status Filter:** Filter tim berdasarkan status (PENDING/APPROVED/REJECTED/ALL)
+- **Aksi Tim:** Tombol Approve/Tolak per tim di halaman rekap
+- **Export Excel:** Men-ekspor semua data termasuk rank dan status
+- **Cari & Sort:** Search dan sorting kolom di tabel rekap
+- **Kode:** `src/features/admin/RecapPage.tsx`
+
+---
+
+## 🛠️ Maintenance & Code Quality
+
+### **TypeScript Strict Mode**
+- `"strict": true` telah ditambahkan ke `tsconfig.app.json`
+- Mencegah `any`, `noImplicitAny`, dan pengelolaan null yang tidak tepat
+
+### **ESLint & Coding Standards**
+- Konfigurasi ESLint terbaru dengan `eslint-plugin-react-hooks`
+- Global ignores untuk `dist` folder
+- Menjamin code quality standar modern React 19
+
+### **Documentasi**
+- README telah diperbarui dengan dokumentasi lengkap fitur Phase 2
+- Setiap fitur telah didokumentasikan dengan kode location
+
+---
+
+## ⚠️ Catatan Penting
+
+- Pastikan **backend sudah berjalan** sebelum membuka frontend.
+- File `.env` **tidak boleh** di-_commit_ ke repository. Pastikan sudah terdaftar di `.gitignore`.

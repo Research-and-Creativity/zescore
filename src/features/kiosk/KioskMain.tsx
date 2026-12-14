@@ -3,7 +3,7 @@ import { useKioskStore } from '@/store/useKioskStore'
 import api from '@/config/api'
 
 const KioskMain: React.FC = () => {
-  const { setEvaluator, setStep } = useKioskStore()
+  const { setEvaluator, setStep, setVotesRemaining } = useKioskStore()
   const [idInput, setIdInput] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -23,6 +23,10 @@ const KioskMain: React.FC = () => {
         name: data.data.name,
         type: data.data.type,
       })
+      // Sinkronkan sisa voucher dari server (khusus mahasiswa).
+      if (typeof data.data.votesRemaining === 'number') {
+        setVotesRemaining(data.data.votesRemaining)
+      }
       setStep('TEAM_SELECT')
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } }).response?.data?.message

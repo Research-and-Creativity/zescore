@@ -1,6 +1,9 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/config/api'
+import { toast } from '@/utils/toast'
+
+type SubmissionStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 
 interface TeamData {
   id: string
@@ -8,6 +11,7 @@ interface TeamData {
   boothNumber: string
   createdAt: string
   _count: { assessments: number }
+  submission?: { id: string; status: SubmissionStatus } | null
 }
 
 interface SubmissionData {
@@ -23,15 +27,32 @@ interface SubmissionData {
   videoLink: string
   posterUrl: string | null
   adminDocsLink: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  status: SubmissionStatus
   createdAt: string
-  team?: { id: string; teamName: string; boothNumber: string } | null
+  team?: {
+    id: string
+    teamName: string
+    boothNumber: string
+    _count?: { assessments: number }
+  } | null
 }
 
 interface TeamForm {
   teamName: string
   boothNumber: string
   password: string
+}
+
+const SUB_STATUS_LABEL: Record<SubmissionStatus, string> = {
+  PENDING: 'Menunggu',
+  APPROVED: 'Aktif',
+  REJECTED: 'Ditolak',
+}
+
+const SUB_STATUS_STYLE: Record<SubmissionStatus, string> = {
+  PENDING: 'bg-amber-50 text-amber-700 border-amber-300',
+  APPROVED: 'bg-emerald-50 text-emerald-700 border-emerald-300',
+  REJECTED: 'bg-red-50 text-red-700 border-red-300',
 }
 
 const fetchTeams = () => api.get<TeamData[]>('/admin/teams').then((r) => r.data)
@@ -74,6 +95,10 @@ export default function TeamPage() {
   const [deleteTarget, setDeleteTarget] = useState<TeamData | null>(null)
   const [detailSub, setDetailSub] = useState<SubmissionData | null>(null)
   const [approveTarget, setApproveTarget] = useState<SubmissionData | null>(null)
+  const [rejectTarget, setRejectTarget] = useState<SubmissionData | null>(null)
+  const [permanentTarget, setPermanentTarget] = useState<SubmissionData | null>(null)
+  const [confirmName, setConfirmName] = useState('')
+  const [subStatusFilter, setSubStatusFilter] = useState<'ALL' | SubmissionStatus>('ALL')
   const [boothInput, setBoothInput] = useState('')
   const [form, setForm] = useState<TeamForm>({ teamName: '', boothNumber: '', password: '' })
   const [formError, setFormError] = useState<string | null>(null)
@@ -86,26 +111,39 @@ export default function TeamPage() {
   const { data: submissions = [], isLoading: loadingSubs } = useQuery({
     queryKey: ['admin-submissions'],
     queryFn: fetchSubmissions,
+    // Polling supaya pendaftaran baru langsung terlihat.
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   })
+
+  // Tim Aktif = tim tanpa pendaftaran (manual/legacy) atau pendaftaran APPROVED.
+  // PENDING & REJECTED hanya tampil di Manajemen Pendaftaran.
+  const activeTeams = useMemo(
+    () => teams.filter((t) => !t.submission || t.submission.status === 'APPROVED'),
+    [teams],
+  )
 
   const filteredTeams = useMemo(
     () =>
-      teams.filter(
+      activeTeams.filter(
         (t) =>
           t.teamName.toLowerCase().includes(search.toLowerCase()) ||
           t.boothNumber.toLowerCase().includes(search.toLowerCase()),
       ),
-    [teams, search],
+    [activeTeams, search],
   )
 
   const filteredSubs = useMemo(
     () =>
-      submissions.filter(
-        (s) =>
+      submissions.filter((s) => {
+        const matchStatus =
+          subStatusFilter === 'ALL' || s.status === subStatusFilter
+        const matchSearch =
           s.teamName.toLowerCase().includes(search.toLowerCase()) ||
-          s.productName.toLowerCase().includes(search.toLowerCase()),
-      ),
-    [submissions, search],
+          s.productName.toLowerCase().includes(search.toLowerCase())
+        return matchStatus && matchSearch
+      }),
+    [submissions, search, subStatusFilter],
   )
 
   const createMut = useMutation({
@@ -127,6 +165,8 @@ export default function TeamPage() {
       api.put(`/admin/teams/${id}`, body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-teams'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-submissions'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-recap'] })
       setModalMode(null)
     },
     onError: (err: unknown) => {
@@ -141,7 +181,20 @@ export default function TeamPage() {
     mutationFn: (id: string) => api.delete(`/admin/teams/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-teams'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-submissions'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-recap'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-scores'] })
+      toast({ message: 'Tim berhasil dihapus.', type: 'success' })
       setDeleteTarget(null)
+    },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message
+      toast({
+        message: `Gagal menghapus tim: ${msg ?? 'Error'}`,
+        type: 'error',
+      })
     },
   })
 
@@ -155,11 +208,56 @@ export default function TeamPage() {
       status: 'APPROVED' | 'REJECTED'
       boothNumber?: string
     }) => api.patch(`/submissions/${id}/status`, { status, boothNumber }),
+    onSuccess: (_data, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-submissions'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-teams'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-recap'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-scores'] })
+      toast({
+        message:
+          vars.status === 'APPROVED'
+            ? 'Pendaftaran disetujui.'
+            : 'Pendaftaran ditolak dan tim dinonaktifkan.',
+        type: 'success',
+      })
+      setApproveTarget(null)
+      setRejectTarget(null)
+      setBoothInput('')
+    },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message
+      toast({
+        message: `Gagal mengubah status: ${msg ?? 'Error'}`,
+        type: 'error',
+      })
+    },
+  })
+
+  const deletePermMut = useMutation({
+    mutationFn: ({ id, confirmName }: { id: string; confirmName: string }) =>
+      api.delete(`/submissions/${id}`, { data: { confirmName } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-submissions'] })
       queryClient.invalidateQueries({ queryKey: ['admin-teams'] })
-      setApproveTarget(null)
-      setBoothInput('')
+      queryClient.invalidateQueries({ queryKey: ['admin-recap'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-scores'] })
+      toast({
+        message: 'Pendaftaran dan tim berhasil dihapus permanen.',
+        type: 'success',
+      })
+      setPermanentTarget(null)
+      setConfirmName('')
+    },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message
+      toast({
+        message: `Gagal menghapus permanen: ${msg ?? 'Error'}`,
+        type: 'error',
+      })
     },
   })
 
@@ -192,7 +290,20 @@ export default function TeamPage() {
     }
   }
 
+  const handleApprove = (s: SubmissionData) => {
+    // Sudah terhubung ke tim: cukup ubah status, tidak membuat tim baru.
+    if (s.teamId) {
+      statusMut.mutate({ id: s.id, status: 'APPROVED' })
+      return
+    }
+    // Belum punya tim: minta nomor stand dulu (akan membuat tim baru).
+    setBoothInput('')
+    setApproveTarget(s)
+  }
+
   const pendingCount = submissions.filter((s) => s.status === 'PENDING').length
+  const approvedCount = submissions.filter((s) => s.status === 'APPROVED').length
+  const rejectedCount = submissions.filter((s) => s.status === 'REJECTED').length
 
   return (
     <div className="space-y-5">
@@ -203,24 +314,44 @@ export default function TeamPage() {
             Manajemen Tim
           </p>
           <h1 className="text-xl font-semibold text-[#060b19]">
-            Tim Peserta ({teams.length})
+            Tim Peserta ({activeTeams.length})
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === 'submissions' && (
+            <select
+              value={subStatusFilter}
+              onChange={(e) =>
+                setSubStatusFilter(e.target.value as 'ALL' | SubmissionStatus)
+              }
+              className="border border-slate-300 bg-white px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-blue-600"
+            >
+              <option value="ALL">Semua Status ({submissions.length})</option>
+              <option value="PENDING">Menunggu ({pendingCount})</option>
+              <option value="APPROVED">Aktif ({approvedCount})</option>
+              <option value="REJECTED">Ditolak ({rejectedCount})</option>
+            </select>
+          )}
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama tim atau stand..."
+            placeholder={
+              tab === 'teams'
+                ? 'Cari nama tim atau stand...'
+                : 'Cari nama tim atau produk...'
+            }
             className="border border-slate-300 bg-white px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-blue-600 w-full sm:w-56"
           />
-          <button
-            onClick={openCreate}
-            className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-sm transition-colors"
-          >
-            + Tambah Tim
-          </button>
+          {tab === 'teams' && (
+            <button
+              onClick={openCreate}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-sm transition-colors"
+            >
+              + Tambah Tim
+            </button>
+          )}
         </div>
       </div>
 
@@ -234,7 +365,7 @@ export default function TeamPage() {
               : 'border-transparent text-slate-500 hover:text-[#060b19]'
           }`}
         >
-          Tim Aktif ({teams.length})
+          Tim Aktif ({activeTeams.length})
         </button>
         <button
           onClick={() => setTab('submissions')}
@@ -244,7 +375,7 @@ export default function TeamPage() {
               : 'border-transparent text-slate-500 hover:text-[#060b19]'
           }`}
         >
-          Pendaftaran Masuk ({submissions.length})
+          Manajemen Pendaftaran ({submissions.length})
           {pendingCount > 0 && (
             <span className="ml-1.5 text-xs font-mono bg-blue-600 text-white px-1.5 py-0.5 rounded-sm">
               {pendingCount}
@@ -252,7 +383,6 @@ export default function TeamPage() {
           )}
         </button>
       </div>
-
       {/* Tab 1: Teams Table */}
       {tab === 'teams' ? (
         <div className="bg-white border border-slate-200 rounded-sm overflow-x-auto">
@@ -348,16 +478,14 @@ export default function TeamPage() {
                     <td className="py-3 px-4 text-xs text-slate-600">{s.leaderInfo}</td>
                     <td className="py-3 px-4">
                       <span
-                        className={`inline-block text-xs font-mono px-2 py-0.5 rounded-sm border ${
-                          s.status === 'APPROVED'
-                            ? 'bg-blue-600 text-white border-blue-600'
-                            : s.status === 'REJECTED'
-                            ? 'bg-red-600 text-white border-red-600'
-                            : 'bg-slate-100 text-slate-700 border-slate-300'
-                        }`}
+                        className={`inline-block text-xs font-mono px-2 py-0.5 rounded-sm border ${SUB_STATUS_STYLE[s.status]}`}
                       >
-                        {s.status}
-                        {s.team?.boothNumber ? ` (${s.team.boothNumber})` : ''}
+                        {SUB_STATUS_LABEL[s.status]}
+                      </span>
+                      <span className="ml-2 text-xs text-slate-500">
+                        {s.team?.boothNumber
+                          ? `Stand ${s.team.boothNumber}`
+                          : 'Belum ada tim'}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right space-x-2">
@@ -367,15 +495,43 @@ export default function TeamPage() {
                       >
                         Detail
                       </button>
-                      {(s.status === 'PENDING' || (s.status === 'APPROVED' && !s.teamId)) && (
+                      {s.status !== 'APPROVED' && (
+                        <button
+                          onClick={() => handleApprove(s)}
+                          disabled={statusMut.isPending}
+                          className="text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-sm disabled:opacity-40"
+                        >
+                          Approve
+                        </button>
+                      )}
+                      {s.status === 'APPROVED' && !s.teamId && (
+                        <button
+                          onClick={() => handleApprove(s)}
+                          disabled={statusMut.isPending}
+                          className="text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-sm disabled:opacity-40"
+                        >
+                          Buat Tim
+                        </button>
+                      )}
+                      {s.status !== 'REJECTED' && (
+                        <button
+                          onClick={() => setRejectTarget(s)}
+                          disabled={statusMut.isPending}
+                          className="text-xs font-medium bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded-sm disabled:opacity-40"
+                        >
+                          Tolak
+                        </button>
+                      )}
+                      {s.status === 'REJECTED' && (
                         <button
                           onClick={() => {
-                            setApproveTarget(s)
-                            setBoothInput('')
+                            setConfirmName('')
+                            setPermanentTarget(s)
                           }}
-                          className="text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-sm"
+                          disabled={deletePermMut.isPending}
+                          className="text-xs font-medium border border-red-600 text-red-600 hover:bg-red-600 hover:text-white px-2.5 py-1 rounded-sm transition-colors disabled:opacity-40"
                         >
-                          {s.status === 'APPROVED' ? 'Aktifkan Ulang' : 'Approve'}
+                          Hapus Permanen
                         </button>
                       )}
                     </td>
@@ -451,17 +607,29 @@ export default function TeamPage() {
       {/* Approve Submission Modal */}
       {approveTarget && (
         <Modal title="Approve Pendaftaran" onClose={() => setApproveTarget(null)}>
-          <p className="text-sm text-slate-600 mb-4">
-            Masukkan nomor stand untuk tim{' '}
-            <span className="font-semibold text-[#060b19]">{approveTarget.teamName}</span> agar otomatis masuk ke daftar Tim Peserta:
-          </p>
-          <input
-            type="text"
-            placeholder="Contoh: D1"
-            value={boothInput}
-            onChange={(e) => setBoothInput(e.target.value)}
-            className="w-full border border-slate-300 px-3 py-2 text-sm rounded-sm mb-4 focus:outline-none focus:border-blue-600"
-          />
+          {approveTarget.teamId ? (
+            <p className="text-sm text-slate-600 mb-4">
+              Pendaftaran{' '}
+              <span className="font-semibold text-[#060b19]">{approveTarget.teamName}</span>{' '}
+              sudah terhubung ke tim. Approve hanya akan mengubah status tanpa membuat tim baru.
+            </p>
+          ) : (
+            <p className="text-sm text-slate-600 mb-4">
+              Pendaftaran{' '}
+              <span className="font-semibold text-[#060b19]">{approveTarget.teamName}</span>{' '}
+              belum punya tim. Masukkan nomor stand; sistem akan <strong>membuat tim baru</strong>{' '}
+              dengan nama tersebut.
+            </p>
+          )}
+          {!approveTarget.teamId && (
+            <input
+              type="text"
+              placeholder="Contoh: D1"
+              value={boothInput}
+              onChange={(e) => setBoothInput(e.target.value)}
+              className="w-full border border-slate-300 px-3 py-2 text-sm rounded-sm mb-4 focus:outline-none focus:border-blue-600"
+            />
+          )}
           <div className="flex gap-2">
             <button
               onClick={() => setApproveTarget(null)}
@@ -470,18 +638,144 @@ export default function TeamPage() {
               Batal
             </button>
             <button
-              disabled={!boothInput.trim() || statusMut.isPending}
+              disabled={
+                (!approveTarget.teamId && !boothInput.trim()) ||
+                statusMut.isPending
+              }
               onClick={() =>
                 statusMut.mutate({
                   id: approveTarget.id,
                   status: 'APPROVED',
-                  boothNumber: boothInput.trim(),
+                  ...(approveTarget.teamId
+                    ? {}
+                    : { boothNumber: boothInput.trim() }),
                 })
               }
               className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-sm disabled:opacity-40"
             >
-              Approve &amp; Aktifkan
+              {statusMut.isPending ? 'Menyimpan...' : 'Approve & Aktifkan'}
             </button>
+          </div>
+        </Modal>
+      )}
+
+      {/* Reject Submission Modal */}
+      {rejectTarget && (
+        <Modal title="Tolak Pendaftaran" onClose={() => setRejectTarget(null)}>
+          <p className="text-sm text-slate-600 mb-3">
+            Yakin menolak pendaftaran{' '}
+            <span className="font-semibold text-[#060b19]">{rejectTarget.teamName}</span>?
+          </p>
+          {rejectTarget.teamId ? (
+            <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-sm p-2.5 mb-4 space-y-1">
+              <p>
+                Tim{' '}
+                <strong>{rejectTarget.team?.teamName ?? rejectTarget.teamName}</strong>{' '}
+                akan <strong>dinonaktifkan</strong>: tidak muncul di kiosk, tidak bisa
+                divote/dinilai, dan tidak ikut ranking pemenang.
+              </p>
+              <p>
+                Data vote dan nilai tetap tersimpan, dan bisa diaktifkan lagi lewat
+                Approve.
+              </p>
+              <p>
+                Untuk menghapus permanen beserta seluruh datanya, gunakan tombol
+                <strong> Hapus Permanen</strong> setelah pendaftaran ditolak.
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-sm p-2.5 mb-4">
+              Pendaftaran ini belum punya tim. Menolak hanya mengubah statusnya menjadi
+              Ditolak.
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button
+              onClick={() => setRejectTarget(null)}
+              className="flex-1 py-2 border border-slate-300 text-sm font-medium rounded-sm hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              onClick={() =>
+                statusMut.mutate({ id: rejectTarget.id, status: 'REJECTED' })
+              }
+              disabled={statusMut.isPending}
+              className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-sm disabled:opacity-40"
+            >
+              {statusMut.isPending ? 'Menyimpan...' : 'Tolak Pendaftaran'}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {/* Permanent Delete Modal */}
+      {permanentTarget && (
+        <Modal
+          title="Hapus Permanen Pendaftaran & Tim"
+          onClose={() => {
+            setPermanentTarget(null)
+            setConfirmName('')
+          }}
+        >
+          <div className="space-y-4">
+            <div className="p-2.5 border border-red-300 bg-red-50 text-red-800 text-xs rounded-sm space-y-1">
+              <p className="font-semibold">
+                Tindakan ini permanen dan tidak bisa dibatalkan.
+              </p>
+              <p>
+                {permanentTarget.teamId
+                  ? 'Tim ini beserta seluruh vote mahasiswa dan nilai dosen terkait akan dihapus.'
+                  : 'Data pendaftaran ini akan dihapus.'}
+              </p>
+              {permanentTarget.team?._count?.assessments ? (
+                <p>
+                  Total data yang ikut terhapus:{' '}
+                  {permanentTarget.team._count.assessments} baris vote/nilai.
+                </p>
+              ) : null}
+            </div>
+
+            <p className="text-sm text-slate-600">
+              Ketik nama tim{' '}
+              <span className="font-mono font-semibold text-[#060b19]">
+                {permanentTarget.teamName}
+              </span>{' '}
+              untuk konfirmasi:
+            </p>
+            <input
+              type="text"
+              value={confirmName}
+              onChange={(e) => setConfirmName(e.target.value)}
+              placeholder={permanentTarget.teamName}
+              className="w-full border border-slate-300 px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-red-600"
+            />
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  setPermanentTarget(null)
+                  setConfirmName('')
+                }}
+                className="flex-1 py-2 border border-slate-300 text-sm font-medium rounded-sm hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                onClick={() =>
+                  deletePermMut.mutate({
+                    id: permanentTarget.id,
+                    confirmName: confirmName.trim(),
+                  })
+                }
+                disabled={
+                  confirmName.trim() !== permanentTarget.teamName ||
+                  deletePermMut.isPending
+                }
+                className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-sm disabled:opacity-40"
+              >
+                {deletePermMut.isPending ? 'Menghapus...' : 'Hapus Permanen'}
+              </button>
+            </div>
           </div>
         </Modal>
       )}

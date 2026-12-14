@@ -29,12 +29,14 @@ interface KioskState {
   selectedTeam: SelectedTeam | null;
   selectedCategory: Category | null;
   remaining: Category[]; // kategori yang belum dinilai/divote untuk tim terpilih
+  votesRemaining: number; // sisa vote mahasiswa (maksimal 2 voucher)
 
   setStep: (step: KioskStep) => void;
   setEvaluator: (e: EvaluatorInfo) => void;
   setSelectedTeam: (t: SelectedTeam) => void;
   setSelectedCategory: (c: Category) => void;
   setRemaining: (r: Category[]) => void;
+  setVotesRemaining: (n: number) => void;
   resetKiosk: () => void; // reset total - kembali ke input NIM
   backToTeamSelect: () => void; // kembali pilih tim lain (evaluator tetap)
 }
@@ -45,12 +47,14 @@ export const useKioskStore = create<KioskState>((set) => ({
   selectedTeam: null,
   selectedCategory: null,
   remaining: [],
+  votesRemaining: 2, // 2 voucher per mahasiswa
 
   setStep: (step) => set({ step }),
   setEvaluator: (e) => set({ evaluator: e }),
   setSelectedTeam: (t) => set({ selectedTeam: t }),
   setSelectedCategory: (c) => set({ selectedCategory: c }),
   setRemaining: (r) => set({ remaining: r }),
+  setVotesRemaining: (n) => set({ votesRemaining: n }),
 
   // Reset total - dipanggil setelah selesai vote/nilai, balik ke awal
   resetKiosk: () =>
@@ -60,9 +64,12 @@ export const useKioskStore = create<KioskState>((set) => ({
       selectedTeam: null,
       selectedCategory: null,
       remaining: [],
+      votesRemaining: 2, // voucher otomatis direset menjadi 2 untuk user baru
     }),
 
   // Kembali ke pilih tim lain tanpa input ulang NIM/NIDN
+  // Catatan: jangan reset votesRemaining di sini - voucher berlaku lintas tim
+  // dan baru direset saat sesi baru (resetKiosk).
   backToTeamSelect: () =>
     set({
       step: "TEAM_SELECT",
