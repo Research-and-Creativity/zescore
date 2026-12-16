@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import * as XLSX from 'xlsx'
 import api from '@/config/api'
 import { toast } from '@/utils/toast'
 
@@ -59,6 +60,9 @@ const fetchTeams = () => api.get<TeamData[]>('/admin/teams').then((r) => r.data)
 const fetchSubmissions = () =>
   api.get<{ data: SubmissionData[] }>('/submissions').then((r) => r.data.data)
 
+const formatDateTime = (value: string): string =>
+  new Date(value).toLocaleString('id-ID')
+
 function Modal({
   title,
   onClose,
@@ -102,6 +106,11 @@ export default function TeamPage() {
   const [boothInput, setBoothInput] = useState('')
   const [form, setForm] = useState<TeamForm>({ teamName: '', boothNumber: '', password: '' })
   const [formError, setFormError] = useState<string | null>(null)
+  const [exportModalOpen, setExportModalOpen] = useState(false)
+  const [exportMode, setExportMode] = useState<'full' | 'compact'>('full')
+  const [standTarget, setStandTarget] = useState<SubmissionData | null>(null)
+  const [standInput, setStandInput] = useState('')
+  const [standError, setStandError] = useState<string | null>(null)
 
   const { data: teams = [], isLoading: loadingTeams } = useQuery({
     queryKey: ['admin-teams'],
@@ -174,6 +183,31 @@ export default function TeamPage() {
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
           'Gagal memperbarui tim.',
       )
+    },
+  })
+
+  const editStandMut = useMutation({
+    mutationFn: ({
+      teamId,
+      boothNumber,
+    }: {
+      teamId: string
+      boothNumber: string
+    }) => api.put(`/admin/teams/${teamId}`, { boothNumber }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-teams'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-submissions'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-recap'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard-scores'] })
+      toast({ message: 'Nomor stand berhasil diperbarui.', type: 'success' })
+      setStandTarget(null)
+      setStandInput('')
+      setStandError(null)
+    },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message
+      setStandError(msg ?? 'Gagal memperbarui nomor stand.')
     },
   })
 
@@ -275,6 +309,13 @@ export default function TeamPage() {
     setModalMode('edit')
   }
 
+  const openStandEdit = (s: SubmissionData) => {
+    if (!s.teamId) return
+    setStandTarget(s)
+    setStandInput(s.team?.boothNumber ?? '')
+    setStandError(null)
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     setFormError(null)
@@ -299,6 +340,95 @@ export default function TeamPage() {
     // Belum punya tim: minta nomor stand dulu (akan membuat tim baru).
     setBoothInput('')
     setApproveTarget(s)
+  }
+
+  const handleExportSubmissions = () => {
+    if (filteredSubs.length === 0) return
+
+    const rows = filteredSubs.map((s, index) => {
+      const common = {
+        'Nama Tim': s.teamName,
+        'Nama Produk': s.productName,
+        'Deskripsi Produk': s.productDescription,
+        Mitra: s.partnerName,
+        'Ketua Kelompok': s.leaderInfo,
+        'No. Telp Ketua': s.leaderPhone,
+        Anggota: s.members.length > 0 ? s.members.join('; ') : '-',
+        'Link Video': s.videoLink,
+        'Link Poster': s.posterUrl ?? '-',
+        'Link Dokumen Administrasi': s.adminDocsLink,
+      }
+
+      if (exportMode === 'full') {
+        return {
+          No: index + 1,
+          'ID Pendaftaran': s.id,
+          ...common,
+          Status: SUB_STATUS_LABEL[s.status],
+          Stand: s.team?.boothNumber ?? '-',
+          'Tanggal Daftar': formatDateTime(s.createdAt),
+        }
+      }
+
+      return {
+        No: index + 1,
+        ...common,
+        'Tanggal Daftar': formatDateTime(s.createdAt),
+      }
+    })
+
+    const sheet = XLSX.utils.json_to_sheet(rows)
+    sheet['!cols'] =
+      exportMode === 'full'
+        ? [
+            { wch: 5 },
+            { wch: 36 },
+            { wch: 24 },
+            { wch: 28 },
+            { wch: 40 },
+            { wch: 20 },
+            { wch: 24 },
+            { wch: 16 },
+            { wch: 30 },
+            { wch: 30 },
+            { wch: 30 },
+            { wch: 34 },
+            { wch: 12 },
+            { wch: 10 },
+            { wch: 20 },
+          ]
+        : [
+            { wch: 5 },
+            { wch: 24 },
+            { wch: 28 },
+            { wch: 40 },
+            { wch: 20 },
+            { wch: 24 },
+            { wch: 16 },
+            { wch: 30 },
+            { wch: 30 },
+            { wch: 30 },
+            { wch: 34 },
+            { wch: 20 },
+          ]
+
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, sheet, 'Pendaftaran')
+
+    const now = new Date()
+    const pad = (value: number) => String(value).padStart(2, '0')
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`
+    const suffix = exportMode === 'full' ? '-lengkap' : ''
+    XLSX.writeFile(
+      workbook,
+      `zescore-pendaftaran-peserta${suffix}-${stamp}.xlsx`,
+    )
+
+    setExportModalOpen(false)
+    toast({
+      message: `Export ${filteredSubs.length} pendaftaran berhasil.`,
+      type: 'success',
+    })
   }
 
   const pendingCount = submissions.filter((s) => s.status === 'PENDING').length
@@ -344,6 +474,18 @@ export default function TeamPage() {
             }
             className="border border-slate-300 bg-white px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-blue-600 w-full sm:w-56"
           />
+          {tab === 'submissions' && (
+            <button
+              onClick={() => {
+                setExportMode('full')
+                setExportModalOpen(true)
+              }}
+              disabled={filteredSubs.length === 0}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-sm transition-colors disabled:opacity-40 whitespace-nowrap"
+            >
+              Export Excel ({filteredSubs.length})
+            </button>
+          )}
           {tab === 'teams' && (
             <button
               onClick={openCreate}
@@ -495,6 +637,14 @@ export default function TeamPage() {
                       >
                         Detail
                       </button>
+                      {s.teamId && (
+                        <button
+                          onClick={() => openStandEdit(s)}
+                          className="text-xs font-medium border border-slate-300 bg-white hover:border-blue-600 text-[#060b19] px-2.5 py-1 rounded-sm"
+                        >
+                          Edit Stand
+                        </button>
+                      )}
                       {s.status !== 'APPROVED' && (
                         <button
                           onClick={() => handleApprove(s)}
@@ -774,6 +924,165 @@ export default function TeamPage() {
                 className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-sm disabled:opacity-40"
               >
                 {deletePermMut.isPending ? 'Menghapus...' : 'Hapus Permanen'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Export Submissions Modal */}
+      {exportModalOpen && (
+        <Modal
+          title="Export Pendaftaran"
+          onClose={() => setExportModalOpen(false)}
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Data mengikuti filter aktif:{' '}
+              <span className="font-medium text-[#060b19]">
+                {subStatusFilter === 'ALL'
+                  ? 'Semua Status'
+                  : SUB_STATUS_LABEL[subStatusFilter]}
+              </span>{' '}
+              ({filteredSubs.length} data)
+              {search.trim() ? `, pencarian "${search.trim()}"` : ''}.
+            </p>
+
+            <div className="space-y-2">
+              <label
+                className={`flex gap-3 border rounded-sm p-3 cursor-pointer ${
+                  exportMode === 'full'
+                    ? 'border-blue-600 bg-blue-50'
+                    : 'border-slate-200'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="export-mode"
+                  checked={exportMode === 'full'}
+                  onChange={() => setExportMode('full')}
+                  className="mt-0.5"
+                />
+                <div>
+                  <p className="text-sm font-medium text-[#060b19]">
+                    Data lengkap
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Semua kolom, termasuk ID Pendaftaran, Status, dan Stand.
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`flex gap-3 border rounded-sm p-3 cursor-pointer ${
+                  exportMode === 'compact'
+                    ? 'border-blue-600 bg-blue-50'
+                    : 'border-slate-200'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="export-mode"
+                  checked={exportMode === 'compact'}
+                  onChange={() => setExportMode('compact')}
+                  className="mt-0.5"
+                />
+                <div>
+                  <p className="text-sm font-medium text-[#060b19]">
+                    Data penting saja
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Tanpa ID Pendaftaran, Status, dan Stand.
+                  </p>
+                </div>
+              </label>
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                onClick={() => setExportModalOpen(false)}
+                className="flex-1 py-2 border border-slate-300 text-sm font-medium rounded-sm hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                onClick={handleExportSubmissions}
+                disabled={filteredSubs.length === 0}
+                className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-sm disabled:opacity-40"
+              >
+                Download Excel
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Edit Stand Modal */}
+      {standTarget && (
+        <Modal
+          title="Edit Nomor Stand"
+          onClose={() => {
+            setStandTarget(null)
+            setStandError(null)
+          }}
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Ubah nomor stand untuk tim{' '}
+              <span className="font-semibold text-[#060b19]">
+                {standTarget.team?.teamName ?? standTarget.teamName}
+              </span>
+              .
+            </p>
+            {standError && (
+              <div className="p-2.5 border border-red-300 bg-red-50 text-red-800 text-xs rounded-sm">
+                {standError}
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Nomor Stand
+              </label>
+              <input
+                type="text"
+                value={standInput}
+                onChange={(e) => setStandInput(e.target.value)}
+                placeholder="Contoh: D1"
+                className="w-full border border-slate-300 px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-blue-600"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  setStandTarget(null)
+                  setStandError(null)
+                }}
+                className="flex-1 py-2 border border-slate-300 text-sm font-medium rounded-sm hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                onClick={() => {
+                  if (!standTarget) return
+                  const value = standInput.trim()
+                  if (!value) {
+                    setStandError('Nomor stand wajib diisi.')
+                    return
+                  }
+                  if (!standTarget.teamId) {
+                    setStandError('Pendaftaran ini belum punya tim.')
+                    return
+                  }
+                  setStandError(null)
+                  editStandMut.mutate({
+                    teamId: standTarget.teamId,
+                    boothNumber: value,
+                  })
+                }}
+                disabled={editStandMut.isPending || !standInput.trim()}
+                className="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-sm disabled:opacity-40"
+              >
+                {editStandMut.isPending ? 'Menyimpan...' : 'Simpan'}
               </button>
             </div>
           </div>
