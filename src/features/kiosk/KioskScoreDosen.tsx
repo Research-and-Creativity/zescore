@@ -24,8 +24,8 @@ const KioskScoreDosen: React.FC = () => {
   useEffect(() => {
     if (!evaluator || !selectedTeam) return;
     let cancelled = false;
-    setChecking(true);
-    setError(null);
+    // Komponen di-mount ulang tiap kali step SCORE_DOSEN dibuka, sehingga
+    // state checking/error sudah segar tanpa perlu setState di dalam effect.
     api
       .post("/kiosk/check-remaining", {
         idNumber: evaluator.idNumber,

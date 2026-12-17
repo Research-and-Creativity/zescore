@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/config/api'
+import CsvImportModal from './components/CsvImportModal.tsx'
 
 interface UserData {
   id: string
@@ -58,6 +59,7 @@ export default function UsersPage() {
   const [deleteTarget, setDeleteTarget] = useState<UserData | null>(null)
   const [form, setForm] = useState<UserForm>({ id: '', name: '', role: 'STUDENT', password: '' })
   const [formError, setFormError] = useState<string | null>(null)
+  const [importModalOpen, setImportModalOpen] = useState(false)
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ['admin-users'],
@@ -185,6 +187,12 @@ export default function UsersPage() {
             placeholder="Cari nama atau NIM/NIDN..."
             className="border border-slate-300 bg-white px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-blue-600 w-full sm:w-56"
           />
+          <button
+            onClick={() => setImportModalOpen(true)}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-sm transition-colors"
+          >
+            Import CSV
+          </button>
           <button
             onClick={openCreate}
             className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-sm transition-colors"
@@ -390,6 +398,16 @@ export default function UsersPage() {
           </div>
         </Modal>
       )}
+
+      {/* CSV Import Modal */}
+      <CsvImportModal
+        isOpen={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        onSuccess={() => {
+          setImportModalOpen(false)
+          queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+        }}
+      />
     </div>
   )
 }
