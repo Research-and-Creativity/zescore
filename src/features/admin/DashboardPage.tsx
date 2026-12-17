@@ -1,4 +1,5 @@
 // src/features/admin/DashboardPage.tsx
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart,
@@ -15,6 +16,7 @@ import {
 } from "recharts";
 import StatCard from "./components/StatCard";
 import api from "@/config/api";
+import { toast } from "@/utils/toast";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface DashboardStats {
@@ -28,6 +30,23 @@ interface BarEntry {
   name: string;
   score: number;
   votes: number;
+}
+interface DemoStatus {
+  demoMode: boolean;
+  demoTeamCount?: number;
+  demoAssessmentCount?: number;
+  demoUserCount?: number;
+}
+interface DemoSeedResult {
+  message?: string;
+  team?: { teamName?: string; boothNumber?: string };
+  lecturer?: { id?: string; name?: string };
+}
+interface DemoResetResult {
+  message?: string;
+  deletedTeams?: number;
+  deletedAssessments?: number;
+  deletedUsers?: number;
 }
 
 // ─── Fetchers ─────────────────────────────────────────────────────────────────
@@ -81,6 +100,97 @@ export default function DashboardPage() {
       queryClient.invalidateQueries({ queryKey: ["kiosk-status"] }),
   });
 
+  // ─── Demo mode (untuk testing dosen tanpa mengganggu data real) ───────────
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resetConfirmText, setResetConfirmText] = useState("");
+
+  const { data: demoStatus, isError: demoStatusError } = useQuery({
+    queryKey: ["demo-status"],
+    queryFn: () =>
+      api.get<DemoStatus>("/admin/demo/status").then((r) => r.data),
+    retry: false,
+    refetchOnWindowFocus: true,
+  });
+
+  const toggleDemoMode = useMutation({
+    mutationFn: (demoMode: boolean) =>
+      api.patch("/admin/demo/status", { demoMode }),
+    onSuccess: (_data, demoMode) => {
+      queryClient.invalidateQueries({ queryKey: ["demo-status"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-teams"] });
+      toast({
+        message: demoMode
+          ? "Mode demo AKTIF. Kiosk hanya menampilkan tim demo."
+          : "Mode demo NONAKTIF. Kiosk kembali menampilkan tim real.",
+        type: "success",
+      });
+    },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message;
+      toast({
+        message: `Gagal mengubah mode demo: ${msg ?? "Pastikan endpoint /admin/demo/status tersedia di backend."}`,
+        type: "error",
+      });
+    },
+  });
+
+  const seedDemo = useMutation({
+    mutationFn: () => api.post<DemoSeedResult>("/admin/demo/seed"),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["demo-status"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-teams"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-submissions"] });
+      const teamName = res.data?.team?.teamName ?? "Tim demo";
+      const lecturer = res.data?.lecturer?.id
+        ? ` Dosen demo: ${res.data.lecturer.name ?? ""} (${res.data.lecturer.id}).`
+        : "";
+      toast({
+        message: `Data demo siap. ${teamName} dibuat/aktif.${lecturer}`,
+        type: "success",
+      });
+    },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message;
+      toast({
+        message: `Gagal membuat data demo: ${msg ?? "Pastikan endpoint /admin/demo/seed tersedia di backend."}`,
+        type: "error",
+      });
+    },
+  });
+
+  const resetDemo = useMutation({
+    mutationFn: () => api.post<DemoResetResult>("/admin/demo/reset"),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["demo-status"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-teams"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-submissions"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-recap"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-scores"] });
+      setResetConfirmOpen(false);
+      setResetConfirmText("");
+      const d = res.data ?? {};
+      toast({
+        message:
+          d.message ??
+          `Data demo dihapus (tim: ${d.deletedTeams ?? 0}, penilaian: ${d.deletedAssessments ?? 0}, user demo: ${d.deletedUsers ?? 0}).`,
+        type: "success",
+      });
+    },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message;
+      toast({
+        message: `Gagal reset data demo: ${msg ?? "Pastikan endpoint /admin/demo/reset tersedia di backend."}`,
+        type: "error",
+      });
+    },
+  });
+
   return (
     <div className="space-y-6">
       {/* Kiosk Open/Close Control */}
@@ -117,6 +227,120 @@ export default function DashboardPage() {
               ? "Tutup Kiosk Penilaian"
               : "Buka Kiosk Penilaian"}
         </button>
+      </div>
+
+      {/* Demo Mode Control */}
+      <div className="bg-white border border-amber-300 rounded-sm p-4 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-mono uppercase tracking-wider text-amber-700">
+              Mode Demo / Testing Dosen
+            </p>
+            <p className="text-sm font-medium text-[#111111]">
+              Status Mode Demo:{" "}
+              <span
+                className={
+                  demoStatus?.demoMode
+                    ? "text-amber-700 font-semibold"
+                    : "text-slate-600 font-semibold"
+                }
+              >
+                {demoStatus?.demoMode ? "AKTIF" : "NONAKTIF"}
+              </span>
+            </p>
+            <p className="text-xs text-[#555550] mt-1">
+              Saat aktif, kiosk hanya menampilkan tim demo (tim real tersembunyi).
+              Reset hanya menghapus data bertag demo.
+            </p>
+            {demoStatus && (
+              <p className="text-[11px] font-mono text-slate-500 mt-1">
+                Tim demo: {demoStatus.demoTeamCount ?? 0} · Penilaian demo:{" "}
+                {demoStatus.demoAssessmentCount ?? 0} · User demo:{" "}
+                {demoStatus.demoUserCount ?? 0}
+              </p>
+            )}
+            {demoStatusError && (
+              <p className="text-[11px] text-red-700 mt-1">
+                Status demo belum tersedia. Pastikan backend mendukung endpoint{" "}
+                <span className="font-mono">/admin/demo/*</span>.
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => toggleDemoMode.mutate(!demoStatus?.demoMode)}
+              disabled={toggleDemoMode.isPending}
+              className={`px-3 py-2 text-xs font-medium rounded-sm border transition-colors disabled:opacity-50 ${
+                demoStatus?.demoMode
+                  ? "bg-amber-50 border-amber-400 text-amber-800 hover:bg-amber-100"
+                  : "bg-white border-[#111111] text-[#111111] hover:bg-[#efefec]"
+              }`}
+            >
+              {toggleDemoMode.isPending
+                ? "Menyimpan..."
+                : demoStatus?.demoMode
+                  ? "Matikan Mode Demo"
+                  : "Aktifkan Mode Demo"}
+            </button>
+            <button
+              onClick={() => seedDemo.mutate()}
+              disabled={seedDemo.isPending}
+              className="px-3 py-2 text-xs font-medium rounded-sm border border-blue-600 bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {seedDemo.isPending ? "Membuat..." : "Buat Data Demo"}
+            </button>
+            <button
+              onClick={() => {
+                setResetConfirmText("");
+                setResetConfirmOpen(true);
+              }}
+              disabled={resetDemo.isPending}
+              className="px-3 py-2 text-xs font-medium rounded-sm border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-50"
+            >
+              Reset Data Demo
+            </button>
+          </div>
+        </div>
+
+        {resetConfirmOpen && (
+          <div className="border border-red-200 bg-red-50/60 rounded-sm p-3 space-y-2">
+            <p className="text-xs text-red-800">
+              Ini akan menghapus <strong>hanya data demo</strong> (tim demo,
+              penilaian/vote demo, user demo). Data tim real tidak akan disentuh.
+              Ketik <span className="font-mono font-semibold">RESET DEMO</span>{" "}
+              untuk konfirmasi.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={resetConfirmText}
+                onChange={(e) => setResetConfirmText(e.target.value)}
+                placeholder="Ketik: RESET DEMO"
+                className="border border-red-200 bg-white px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-red-500 w-full sm:w-64"
+              />
+              <button
+                onClick={() => resetDemo.mutate()}
+                disabled={
+                  resetDemo.isPending || resetConfirmText !== "RESET DEMO"
+                }
+                className="px-3 py-2 text-xs font-medium rounded-sm border border-red-600 bg-red-600 text-white hover:bg-red-700 disabled:opacity-40"
+              >
+                {resetDemo.isPending ? "Menghapus..." : "Konfirmasi Reset Demo"}
+              </button>
+              <button
+                onClick={() => {
+                  setResetConfirmOpen(false);
+                  setResetConfirmText("");
+                }}
+                disabled={resetDemo.isPending}
+                className="px-3 py-2 text-xs font-medium rounded-sm border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Stat cards */}

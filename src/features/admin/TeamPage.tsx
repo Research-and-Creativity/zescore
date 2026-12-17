@@ -11,6 +11,7 @@ interface TeamData {
   teamName: string
   boothNumber: string
   createdAt: string
+  isDemo?: boolean
   _count: { assessments: number }
   submission?: { id: string; status: SubmissionStatus } | null
 }
@@ -559,7 +560,16 @@ export default function TeamPage() {
                         {t.boothNumber}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-medium text-[#060b19]">{t.teamName}</td>
+                    <td className="py-3 px-4 font-medium text-[#060b19]">
+                      <div className="flex items-center gap-2">
+                        <span>{t.teamName}</span>
+                        {t.isDemo && (
+                          <span className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 border border-amber-300 bg-amber-50 text-amber-700 rounded-sm">
+                            Demo
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="py-3 px-4 font-mono text-slate-600">
                       {t._count?.assessments ?? 0}
                     </td>
