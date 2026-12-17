@@ -242,27 +242,27 @@ export default function DashboardPage() {
       </div>
 
       {/* Demo Mode Control */}
-      <div className="bg-white border border-amber-300 rounded-sm p-4 space-y-3">
+      <div className="bg-white border border-[#d6d6d0] rounded-sm p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-amber-700">
-              Mode Demo / Testing Dosen
+            <p className="text-xs font-mono uppercase tracking-wider text-[#666660]">
+              Mode Demo
             </p>
             <p className="text-sm font-medium text-[#111111]">
-              Status Mode Demo:{" "}
+              Status:{" "}
               <span
                 className={
                   demoStatus?.demoMode
-                    ? "text-amber-700 font-semibold"
-                    : "text-slate-600 font-semibold"
+                    ? "text-emerald-700 font-semibold"
+                    : "text-[#666660] font-semibold"
                 }
               >
                 {demoStatus?.demoMode ? "AKTIF" : "NONAKTIF"}
               </span>
             </p>
             <p className="text-xs text-[#555550] mt-1">
-              Saat aktif, kiosk hanya menampilkan tim demo (tim real tersembunyi).
-              Reset hanya menghapus data bertag demo.
+              Saat aktif, kiosk hanya menampilkan tim demo. Reset hanya menghapus
+              data bertag demo.
             </p>
             {demoStatus && (
               <p className="text-[11px] font-mono text-slate-500 mt-1">
@@ -273,8 +273,7 @@ export default function DashboardPage() {
             )}
             {demoStatusError && (
               <p className="text-[11px] text-red-700 mt-1">
-                Status demo belum tersedia. Pastikan backend mendukung endpoint{" "}
-                <span className="font-mono">/admin/demo/*</span>.
+                Status demo belum tersedia (endpoint <span className="font-mono">/admin/demo/*</span>).
               </p>
             )}
           </div>
@@ -285,8 +284,8 @@ export default function DashboardPage() {
               disabled={toggleDemoMode.isPending}
               className={`px-3 py-2 text-xs font-medium rounded-sm border transition-colors disabled:opacity-50 ${
                 demoStatus?.demoMode
-                  ? "bg-amber-50 border-amber-400 text-amber-800 hover:bg-amber-100"
-                  : "bg-white border-[#111111] text-[#111111] hover:bg-[#efefec]"
+                  ? "bg-white border-[#111111] text-[#111111] hover:bg-[#efefec]"
+                  : "bg-[#111111] border-[#111111] text-white hover:bg-[#222220]"
               }`}
             >
               {toggleDemoMode.isPending
@@ -298,7 +297,7 @@ export default function DashboardPage() {
             <button
               onClick={() => seedDemo.mutate()}
               disabled={seedDemo.isPending}
-              className="px-3 py-2 text-xs font-medium rounded-sm border border-blue-600 bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+              className="px-3 py-2 text-xs font-medium rounded-sm border border-[#d6d6d0] bg-white text-[#111111] hover:bg-[#efefec] disabled:opacity-50"
             >
               {seedDemo.isPending ? "Membuat..." : "Buat Data Demo"}
             </button>
@@ -316,12 +315,10 @@ export default function DashboardPage() {
         </div>
 
         {resetConfirmOpen && (
-          <div className="border border-red-200 bg-red-50/60 rounded-sm p-3 space-y-2">
-            <p className="text-xs text-red-800">
-              Ini akan menghapus <strong>hanya data demo</strong> (tim demo,
-              penilaian/vote demo, user demo). Data tim real tidak akan disentuh.
-              Ketik <span className="font-mono font-semibold">RESET DEMO</span>{" "}
-              untuk konfirmasi.
+          <div className="border border-[#d6d6d0] bg-[#fafaf8] rounded-sm p-3 space-y-2">
+            <p className="text-xs text-[#555550]">
+              Aksi ini menghapus <strong className="text-[#111111]">hanya data demo</strong> (tim, penilaian/vote, user demo).
+              Data real tidak berubah. Ketik <span className="font-mono font-semibold text-[#111111]">RESET DEMO</span> untuk konfirmasi.
             </p>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
@@ -329,16 +326,14 @@ export default function DashboardPage() {
                 value={resetConfirmText}
                 onChange={(e) => setResetConfirmText(e.target.value)}
                 placeholder="Ketik: RESET DEMO"
-                className="border border-red-200 bg-white px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-red-500 w-full sm:w-64"
+                className="border border-[#d6d6d0] bg-white px-3 py-2 text-sm rounded-sm focus:outline-none focus:border-[#111111] w-full sm:w-64"
               />
               <button
                 onClick={() => resetDemo.mutate()}
-                disabled={
-                  resetDemo.isPending || resetConfirmText !== "RESET DEMO"
-                }
-                className="px-3 py-2 text-xs font-medium rounded-sm border border-red-600 bg-red-600 text-white hover:bg-red-700 disabled:opacity-40"
+                disabled={resetDemo.isPending || resetConfirmText !== "RESET DEMO"}
+                className="px-3 py-2 text-xs font-medium rounded-sm border border-red-300 bg-white text-red-700 hover:bg-red-50 disabled:opacity-40"
               >
-                {resetDemo.isPending ? "Menghapus..." : "Konfirmasi Reset Demo"}
+                {resetDemo.isPending ? "Menghapus..." : "Konfirmasi Reset"}
               </button>
               <button
                 onClick={() => {
@@ -346,7 +341,7 @@ export default function DashboardPage() {
                   setResetConfirmText("");
                 }}
                 disabled={resetDemo.isPending}
-                className="px-3 py-2 text-xs font-medium rounded-sm border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                className="px-3 py-2 text-xs font-medium rounded-sm border border-[#d6d6d0] bg-white text-[#555550] hover:bg-[#efefec]"
               >
                 Batal
               </button>

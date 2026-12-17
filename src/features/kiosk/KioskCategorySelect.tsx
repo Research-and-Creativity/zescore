@@ -194,16 +194,8 @@ const KioskCategorySelect: React.FC = () => {
               onClick={backToTeamSelect}
               className="px-4 py-2 bg-[#060b19] hover:bg-blue-600 text-white text-sm font-medium rounded-sm transition-colors"
             >
-              Pilih Tim Lain
+              {isStudent ? "Pilih Tim Lain" : "Kembali ke Daftar Tim"}
             </button>
-            {!isStudent && (
-              <button
-                onClick={resetKiosk}
-                className="px-4 py-2 border border-[#d6d6d0] text-sm font-medium rounded-sm hover:bg-[#efefec]"
-              >
-                Selesai / Ganti Identitas
-              </button>
-            )}
           </div>
         </div>
       ) : (

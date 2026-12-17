@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useKioskStore } from '@/store/useKioskStore'
 import api from '@/config/api'
@@ -14,6 +14,7 @@ const fetchTeams = () => api.get<TeamOption[]>('/kiosk/teams').then((r) => r.dat
 const KioskTeamSelect: React.FC = () => {
   const { evaluator, setSelectedTeam, setStep, resetKiosk } = useKioskStore()
   const [search, setSearch] = useState('')
+  const [allDone, setAllDone] = useState(false)
 
   const { data: teams = [], isLoading } = useQuery({
     queryKey: ['kiosk-teams'],
@@ -22,6 +23,30 @@ const KioskTeamSelect: React.FC = () => {
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
   })
+
+  useEffect(() => {
+    if (!evaluator || evaluator.type !== 'LECTURER') return
+    let cancelled = false
+    api
+      .post('/kiosk/lecturer-progress', { idNumber: evaluator.idNumber })
+      .then((res) => {
+        if (cancelled) return
+        const done = Boolean(res.data?.data?.allDone)
+        setAllDone(done)
+      })
+      .catch(() => {
+        // Jangan blokir UI jika cek progress gagal.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [evaluator])
+
+  useEffect(() => {
+    if (!allDone) return
+    const t = setTimeout(() => resetKiosk(), 1800)
+    return () => clearTimeout(t)
+  }, [allDone, resetKiosk])
 
   if (!evaluator) return null
 
@@ -52,6 +77,13 @@ const KioskTeamSelect: React.FC = () => {
           Ganti Identitas
         </button>
       </div>
+
+      {allDone && (
+        <div className="mb-4 p-3 border border-emerald-300 bg-emerald-50 text-emerald-800 text-sm rounded-sm">
+          Semua kategori untuk seluruh tim sudah dinilai. Mengarahkan kembali ke
+          login kiosk...
+        </div>
+      )}
 
       <div className="mb-5">
         <input
