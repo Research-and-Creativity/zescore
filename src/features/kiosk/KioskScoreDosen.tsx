@@ -8,9 +8,6 @@ const KioskScoreDosen: React.FC = () => {
     evaluator,
     selectedTeam,
     selectedCategory,
-    remaining,
-    setStep,
-    setRemaining,
     backToTeamSelect,
   } = useKioskStore();
 
@@ -45,14 +42,13 @@ const KioskScoreDosen: React.FC = () => {
         category: selectedCategory,
         score: numScore,
       });
-      const nextRemaining = remaining.filter((c) => c !== selectedCategory);
-      setRemaining(nextRemaining);
       toast({
         message: `Nilai ${selectedCategory} untuk ${selectedTeam.teamName} berhasil disimpan (${numScore}).`,
         type: "success",
       });
       setConfirm(false);
-      setStep("SUCCESS");
+      // Kembali ke daftar tim (tanpa input NIDN ulang) agar dosen bisa lanjut menilai tim lain.
+      backToTeamSelect();
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })
         .response?.data?.message;
@@ -99,6 +95,7 @@ const KioskScoreDosen: React.FC = () => {
         <input
           type="text"
           inputMode="numeric"
+          pattern="[0-9]*"
           autoFocus
           value={rawInput}
           onChange={handleInput}

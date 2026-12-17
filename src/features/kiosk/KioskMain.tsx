@@ -62,8 +62,10 @@ const KioskMain: React.FC = () => {
           <input
             type="text"
             autoFocus
+            inputMode="numeric"
+            pattern="[0-9]*"
             value={idInput}
-            onChange={(e) => setIdInput(e.target.value)}
+            onChange={(e) => setIdInput(e.target.value.replace(/\D/g, ''))}
             placeholder="Contoh: 2111001"
             className="w-full border border-[#d6d6d0] bg-white px-3.5 py-2.5 text-base font-mono rounded-sm focus:outline-none focus:border-[#111111]"
           />

@@ -12,6 +12,7 @@ const KioskCategorySelect: React.FC = () => {
     setSelectedCategory,
     setStep,
     backToTeamSelect,
+    resetKiosk,
     votesRemaining,
     setVotesRemaining,
   } = useKioskStore();
@@ -97,22 +98,31 @@ const KioskCategorySelect: React.FC = () => {
               : `Vote berhasil untuk tim ${selectedTeam.teamName}! Kedua voucher sudah terpakai. Terima kasih!`,
           type: "success",
         });
-      } else {
-        toast({
-          message: `Penilaian untuk tim ${selectedTeam.teamName} berhasil disimpan!`,
-          type: 'success',
-        });
+
+        setConfirmCat(null);
+        if (sisa > 0) {
+          // Masih ada voucher: kembali ke daftar tim tanpa login ulang.
+          backToTeamSelect();
+        } else {
+          // Voucher habis: kembali ke layar login kiosk.
+          resetKiosk();
+        }
+        return;
       }
-      
+
+      toast({
+        message: `Penilaian untuk tim ${selectedTeam.teamName} berhasil disimpan!`,
+        type: "success",
+      });
       setConfirmCat(null);
-      setStep("SUCCESS");
+      backToTeamSelect();
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })
         .response?.data?.message;
       setError(msg ?? "Gagal mengirim vote.");
       toast({
-        message: `Gagal vote: ${msg ?? 'Error'}`,
-        type: 'error',
+        message: `Gagal vote: ${msg ?? "Error"}`,
+        type: "error",
       });
       setConfirmCat(null);
     } finally {
@@ -158,11 +168,11 @@ const KioskCategorySelect: React.FC = () => {
           <p className="text-sm text-[#555550] mb-4">
             <strong>Anda sudah memberikan 2 vote.</strong>
           </p>
-          <p className="text-slate-600">
+          <p className="text-slate-600 mb-4">
             Terima kasih telah berpartisipasi di kiosk penilaian.
           </p>
           <button
-            onClick={backToTeamSelect}
+            onClick={resetKiosk}
             className="px-4 py-2 bg-[#060b19] hover:bg-blue-600 text-white text-sm font-medium rounded-sm transition-colors"
           >
             Keluar Kiosk
@@ -174,15 +184,27 @@ const KioskCategorySelect: React.FC = () => {
             Anda sudah {isStudent ? "memberikan vote" : "memberikan nilai"}
             untuk semua kategori pada tim ini.
           </p>
-          <p className="text-slate-600">
-            Sisa voucher: {votesRemaining} dari 2
-          </p>
-          <button
-            onClick={backToTeamSelect}
-            className="px-4 py-2 bg-[#060b19] hover:bg-blue-600 text-white text-sm font-medium rounded-sm transition-colors"
-          >
-            Pilih Tim Lain
-          </button>
+          {isStudent && (
+            <p className="text-slate-600 mb-4">
+              Sisa voucher: {votesRemaining} dari 2
+            </p>
+          )}
+          <div className="flex items-center justify-center gap-2">
+            <button
+              onClick={backToTeamSelect}
+              className="px-4 py-2 bg-[#060b19] hover:bg-blue-600 text-white text-sm font-medium rounded-sm transition-colors"
+            >
+              Pilih Tim Lain
+            </button>
+            {!isStudent && (
+              <button
+                onClick={resetKiosk}
+                className="px-4 py-2 border border-[#d6d6d0] text-sm font-medium rounded-sm hover:bg-[#efefec]"
+              >
+                Selesai / Ganti Identitas
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

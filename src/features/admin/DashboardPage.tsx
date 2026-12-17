@@ -41,6 +41,8 @@ interface DemoSeedResult {
   message?: string;
   team?: { teamName?: string; boothNumber?: string };
   lecturer?: { id?: string; name?: string };
+  teams?: Array<{ teamName?: string; boothNumber?: string }>;
+  lecturers?: Array<{ id?: string; name?: string }>;
 }
 interface DemoResetResult {
   message?: string;
@@ -142,12 +144,22 @@ export default function DashboardPage() {
       queryClient.invalidateQueries({ queryKey: ["admin-teams"] });
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
       queryClient.invalidateQueries({ queryKey: ["admin-submissions"] });
-      const teamName = res.data?.team?.teamName ?? "Tim demo";
-      const lecturer = res.data?.lecturer?.id
-        ? ` Dosen demo: ${res.data.lecturer.name ?? ""} (${res.data.lecturer.id}).`
-        : "";
+      const teams = res.data?.teams;
+      const lecturers = res.data?.lecturers;
+      const teamInfo =
+        Array.isArray(teams) && teams.length > 0
+          ? `${teams.length} tim demo`
+          : (res.data?.team?.teamName ?? "Tim demo");
+      let lecturerInfo = "";
+      if (Array.isArray(lecturers) && lecturers.length > 0) {
+        const first = lecturers[0]?.id ?? "";
+        const last = lecturers[lecturers.length - 1]?.id ?? "";
+        lecturerInfo = ` ${lecturers.length} dosen demo (NIDN ${first}-${last}).`;
+      } else if (res.data?.lecturer?.id) {
+        lecturerInfo = ` Dosen demo: ${res.data.lecturer.name ?? ""} (${res.data.lecturer.id}).`;
+      }
       toast({
-        message: `Data demo siap. ${teamName} dibuat/aktif.${lecturer}`,
+        message: `Data demo siap. ${teamInfo} aktif.${lecturerInfo}`,
         type: "success",
       });
     },
