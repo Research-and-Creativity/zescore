@@ -162,8 +162,8 @@ const KioskCategorySelect: React.FC = () => {
         <div className="py-10 text-center text-sm text-[#666660]">
           Memeriksa kategori yang tersedia...
         </div>
-      ) : votesRemaining <= 0 ? (
-        // Tampilkan pesan voucher habis
+      ) : isStudent && votesRemaining <= 0 ? (
+        // Tampilkan pesan voucher habis (khusus mahasiswa)
         <div className="py-8 text-center">
           <p className="text-sm text-[#555550] mb-4">
             <strong>Anda sudah memberikan 2 vote.</strong>
