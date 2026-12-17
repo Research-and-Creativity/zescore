@@ -114,7 +114,7 @@ const KioskTeamSelect: React.FC = () => {
                   teamName: team.teamName,
                   boothNumber: team.boothNumber,
                 })
-                setStep('CATEGORY_SELECT')
+                setStep(evaluator.type === 'LECTURER' ? 'SCORE_DOSEN' : 'CATEGORY_SELECT')
               }}
               className="group text-left bg-white border border-slate-200 hover:border-blue-600 p-4 rounded-sm transition-colors flex flex-col justify-between"
             >
