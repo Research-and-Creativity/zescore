@@ -7,9 +7,17 @@ interface TeamOption {
   id: string
   teamName: string
   boothNumber: string
+  submission?: { productName?: string } | null
 }
 
 const fetchTeams = () => api.get<TeamOption[]>('/kiosk/teams').then((r) => r.data)
+
+// Tampilkan "NamaTim | NamaProject" (jika project-nya ada dari submission).
+// Tim tanpa submission (manual/legacy) hanya menampilkan nama tim.
+const formatTeamLabel = (team: TeamOption): string => {
+  const projectName = team.submission?.productName?.trim()
+  return projectName ? `${team.teamName} | ${projectName}` : team.teamName
+}
 
 const KioskTeamSelect: React.FC = () => {
   const { evaluator, setSelectedTeam, setStep, resetKiosk } = useKioskStore()
@@ -127,7 +135,7 @@ const KioskTeamSelect: React.FC = () => {
                 </span>
               </div>
               <p className="text-sm font-semibold text-[#111111]">
-                {team.teamName}
+                {formatTeamLabel(team)}
               </p>
             </button>
           ))}
