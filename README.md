@@ -1,189 +1,308 @@
-# ⚡ ZeScore - Smart Kiosk Evaluation System for PT3 Expo
+# ZeScore Frontend
 
-[![Zetech Sub-Product](https://img.shields.io/badge/Zetech-Ecosystem-blue?style=for-the-badge)](https://zetech.id)
-[![React Version](https://img.shields.io/badge/React-18/19-61DAFB?style=for-the-badge&logo=react)](https://react.dev)
-[![Vite](https://img.shields.io/badge/Vite-Fast-646CFF?style=for-the-badge&logo=vite)](https://vitejs.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Secure-3178C6?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org)
+Frontend web app untuk **ZeScore** - sistem penilaian & voting expo PT3 (Zetech).  
+Dibangun dengan React + Vite + TypeScript, dipakai untuk halaman publik (landing, pendaftaran karya, kiosk penilaian) dan dashboard admin.
 
-**ZeScore** adalah aplikasi penilaian dan _voting_ berbasis web (_Web App_) yang dirancang khusus untuk merekapitulasi nilai Proyek Tingkat 3 (PT3) pada gelaran International Seminar & Expo secara cepat, akurat, dan aman. Berada di bawah ekosistem **Zetech**, aplikasi ini mengusung pendekatan **Kiosk Mode** untuk meminimalkan antrean di lapangan dan menjamin integritas data dari manipulasi nilai (_double-voting_).
+> Backend API: repo `zescore-api` (Express + Prisma + PostgreSQL), base URL default `http://localhost:3000/api/v1`.
 
 ---
 
-## ✨ Fitur Utama (Multi-Role System)
+## Daftar Isi
 
-Aplikasi ini memisahkan hak akses menjadi 3 peran utama dengan alur kerja yang terisolasi:
-
-1. **👑 Admin Dashboard (Powered by Horizon UI)**
-   - Manajemen _master data_ tim peserta expo (_Participants_).
-   - Impor dan validasi data penilai (NIM Mahasiswa & NIDN Dosen).
-   - Visualisasi grafik perolehan nilai dan _voting_ secara _real-time_.
-   - Ekspor rekapitulasi nilai akhir untuk kebutuhan pleno akademik.
-
-2. **💻 Participant Mode (Device Lock)**
-   - Autentikasi tim peserta untuk mengaktifkan terminal meja masing-masing.
-   - Mengunci tampilan peramban (_browser_) ke halaman utama penilaian (_Kiosk Interface_).
-   - Proteksi _routing_ ketat agar audiens publik tidak dapat mengakses menu internal.
-
-3. **🎯 Guest Evaluator (Kiosk Interface - Tanpa Login)**
-   - **Mahasiswa (Audience):** Validasi NIM _real-time_. Dibatasi hanya dapat memberikan 1 suara (_vote_) untuk 1 tim terbaik di seluruh expo.
-   - **Dosen (Juri):** Validasi NIDN _real-time_. Akses ke _form_ penilaian multi-kategori (Inovasi, Presentasi, Teknis) untuk semua stan expo.
-   - **Auto-Reset State:** Layar otomatis kembali ke halaman awal dalam 3 detik setelah _submit_ sukses untuk mengantisipasi antrean penilai berikutnya.
+- [Fitur Utama](#fitur-utama)
+- [Tech Stack](#tech-stack)
+- [Struktur Project](#struktur-project)
+- [Prasyarat](#prasyarat)
+- [Quick Start (Local Development)](#quick-start-local-development)
+- [Konfigurasi Environment](#konfigurasi-environment)
+- [Scripts](#scripts)
+- [Routing & Halaman](#routing--halaman)
+- [Alur Kiosk (Cara Kerja)](#alur-kiosk-cara-kerja)
+- [Fitur Admin](#fitur-admin)
+- [Konfigurasi Environment di Build-Time](#konfigurasi-environment-di-build-time)
+- [Deploy ke Vercel (Recommended)](#deploy-ke-vercel-recommended)
+- [Integrasi dengan Backend](#integrasi-dengan-backend)
+- [Troubleshooting](#troubleshooting)
 
 ---
 
-## 🛠️ Tech Stack
+## Fitur Utama
 
-### Frontend (Client-Side)
+### Publik
+- **Landing page** (`/`) - halaman utama.
+- **Pendaftaran karya expo** (`/register`) - submit data tim/produk/dokumen.
+- **Kiosk penilaian** (`/kiosk`) - mesin kasir penilaian publik (tanpa login akun), dipakai saat expo.
 
-- **Core:** React.js + Vite (TypeScript Configuration)
-- **Styling & UI:** Tailwind CSS + Horizon UI Tailwind React (Admin Core Layout)
-- **State Management:** Zustand (Lightweight & Fast Session Handling)
-- **Data Fetching:** TanStack Query (React Query) & Axios
+### Kiosk Penilaian
+- Input identitas penilai (NIM mahasiswa / NIDN dosen).
+- Pilih tim dari grid (tampil **`Nama Tim | Nama Project`**).
+- **Mahasiswa**: vote 2 kategori global (POSTER & PRODUCT), 1 vote per kategori, tidak boleh vote tim sendiri.
+- **Dosen**: input nilai 0–100 per kategori (POSTER/PRODUCT) per tim.
+- Auto-check progress dosen (jika sudah menilai semua, kembali ke awal).
+- Kiosk bisa dibuka/tutup dari admin.
 
-### Backend & Database (Recommended Architecture)
-
-- **Runtime:** Node.js (Express.js / NestJS)
-- **Database:** PostgreSQL / MySQL
-- **ORM:** Prisma ORM
+### Admin
+- Login admin (`/login`).
+- Dashboard statistik + chart.
+- **Manajemen Tim** (CRUD, status submission, approve/reject, edit stand).
+- **Manajemen Penilai** (CRUD mahasiswa/dosen) + **Import CSV/Excel** dengan validasi duplikat.
+- **Rekap & Ranking** (juara dosen, favorit poster/product/overall, export Excel).
+- Kontrol buka/tutup kiosk dan mode demo.
 
 ---
 
-## 📁 Struktur Folder Proyek
+## Tech Stack
+
+- **React 19** + **TypeScript**
+- **Vite** (build tool)
+- **Tailwind CSS v4**
+- **React Router v7**
+- **TanStack Query** (data fetching/cache)
+- **Zustand** (state kiosk)
+- **Axios** (HTTP client)
+- **Recharts** (chart dashboard)
+- **XLSX** (export/import CSV/Excel)
+- **Vitest** (test)
+
+---
+
+## Struktur Project
 
 ```text
-src/
-├── assets/                  # Aset statis (Logo Zetech, ZeScore, Icon)
-├── components/              # Komponen global (Button, Input, Loader kustom)
-├── config/                  # Konfigurasi instance API (Axios Base)
-├── layouts/                 # Tata letak pembungkus (AdminLayout vs KioskLayout)
-├── features/                # Modul Fitur Berbasis Logika Bisnis
-│   ├── auth/                # Halaman login Admin & Tim Peserta
-│   ├── kiosk/               # Form penilaian & logika validasi NIM/NIDN (Meja Expo)
-│   └── admin/               # Panel kontrol admin, tabel rekap, dan grafik analitik
-├── store/                   # Manajemen state global (Zustand)
-├── types/                   # Definisi tipe data TypeScript (.ts)
-└── utils/                   # Fungsi utilitas pembantu (Validasi regex NIM/NIDN)
+.
+├── public/
+├── src/
+│   ├── assets/                # Logo/icon
+│   ├── components/
+│   │   └── common/            # Navbar, Sidebar, ProtectedRoute, dll
+│   ├── config/
+│   │   └── api.ts             # Axios instance + interceptor token/401
+│   ├── features/
+│   │   ├── landing/           # Landing page
+│   │   ├── auth/              # Login admin
+│   │   ├── registration/      # Form pendaftaran karya
+│   │   ├── kiosk/             # Flow kiosk (identitas, pilih tim, vote/nilai)
+│   │   └── admin/             # Dashboard, Teams, Users, Recap
+│   │       └── components/    # Komponen admin (CsvImportModal, StatCard, dll)
+│   ├── layouts/               # AdminLayout, KioskLayout
+│   ├── store/                 # Zustand store (kiosk session)
+│   ├── types/                 # TypeScript types
+│   ├── utils/                 # toast, helpers
+│   ├── App.tsx                # Routing
+│   └── main.tsx               # Entry point
+├── .env.example
+├── vite.config.ts
+└── package.json
 ```
 
 ---
 
-## 🚀 Panduan Instalasi & Menjalankan Proyek
+## Prasyarat
 
-### Prasyarat
+- **Node.js** 20+ (disarankan 22)
+- **npm**
+- Backend ZeScore API sudah jalan (untuk fitur yang butuh data)
 
-Pastikan perangkat kamu sudah terinstal:
+---
 
-- [Node.js](https://nodejs.org) v18 atau lebih baru
-- [Git](https://git-scm.com)
+## Quick Start (Local Development)
 
-### Langkah-langkah
-
-**1. Clone repository**
-
+### 1. Clone & install
 ```bash
-git clone https://github.com/zetech/zescore-frontend.git
-cd zescore-frontend
-```
-
-**2. Install dependensi**
-
-```bash
+git clone https://github.com/Research-and-Creativity/zescore.git
+cd zescore
 npm install
 ```
 
-**3. Buat file `.env`**
-
-Buat file `.env` di root folder, lalu isi dengan:
-
-```env
-VITE_API_BASE_URL=http://localhost:3000/api
-```
-
-> 🔧 Sesuaikan URL dengan alamat backend yang sedang berjalan.
-
-**4. Jalankan aplikasi**
-
+### 2. Buat file env
 ```bash
-# Mode development
+cp .env.example .env
+```
+Edit `VITE_API_BASE_URL` sesuai alamat backend.
+
+### 3. Jalankan
+```bash
 npm run dev
 ```
 
-> ✅ Frontend berjalan di `http://localhost:5173`
+Buka: `http://localhost:5173`
 
-**5. Build untuk production** _(opsional)_
+> Pastikan backend berjalan dan CORS backend mengizinkan origin frontend (`http://localhost:5173`).
+
+---
+## Konfigurasi Environment
+
+File: `.env` (lihat `.env.example`)
+
+| Variable | Wajib | Contoh | Keterangan |
+|---|---:|---|---|
+| `VITE_API_BASE_URL` | ya | `http://localhost:3000/api/v1` | Base URL backend API |
+
+Catatan:
+- Vite hanya membaca env dengan prefix `VITE_`.
+- Jika `VITE_API_BASE_URL` tidak diset, app fallback ke `http://localhost:3000/api/v1` (lihat `src/config/api.ts`).
+- **Env ini dibaca saat build**, bukan runtime. Kalau ganti URL API, perlu **build ulang** (lintas semua deployment, termasuk Vercel).
+
+## Konfigurasi Environment di Build-Time
+
+`VITE_API_BASE_URL` adalah **build-time variable**. Pastikan nilainya diatur sebelum `npm run build`:
+- Lokal: isi di `.env` atau `.env.local`.
+- Vercel: atur di dashboard Vercel → **Settings → Environment Variables**, lalu redeploy.
+
+Jangan nyimpan secrets sensitif di sini; ini hanya URL API publik.
+
+---
+
+## Scripts
 
 ```bash
-npm run build
-npm run preview
+npm run dev      # jalankan dev server Vite
+npm run build    # typecheck (tsc -b) + build production
+npm run preview  # preview hasil build
+npm run lint     # eslint
+npm run test     # vitest run
 ```
 
 ---
 
-## 🗺️ Akses Halaman
+## Routing & Halaman
 
-| Role        | URL      | Keterangan                         |
-| ----------- | -------- | ---------------------------------- |
-| Admin       | `/admin` | Login dengan akun admin            |
-| Participant | `/login` | Login dengan kode tim              |
-| Kiosk       | `/kiosk` | Langsung dapat diakses tanpa login |
+| Path | Akses | Keterangan |
+|---|---|---|
+| `/` | Publik | Landing page |
+| `/register` | Publik | Pendaftaran karya expo |
+| `/kiosk` | Publik | Kiosk penilaian (mahasiswa/dosen) |
+| `/login` | Publik | Login admin |
+| `/admin/dashboard` | Admin (JWT) | Dashboard statistik & chart |
+| `/admin/teams` | Admin (JWT) | Manajemen tim/submission |
+| `/admin/users` | Admin (JWT) | Manajemen user + import CSV |
+| `/admin/recap` | Admin (JWT) | Rekap & ranking + export |
 
----
-
-## ⚠️ Catatan Penting
-
-- Pastikan **backend sudah berjalan** sebelum membuka frontend.
-- File `.env` **tidak boleh** di-_commit_ ke repository. Pastikan sudah terdaftar di `.gitignore`.
-
----
-
-## 📦 Phase 2: Development Updates (Sedang Dikerjakan)
-
-Phase 2 adalah fase perbaikan dan fitur tambahan untuk menjaga project **ZeScore** tetap "mantap and bagus" sebelum ekspos. Perubahan utama meliputi:
-
-### **Phase 2.1: Sistem Voucher Penilaian**
-- **Fitur:** Mahasiswa hanya bisa vote 2 kategori total (dari poster/product)
-- **Implementasi:** Tracking `votesRemaining` di `useKioskStore`, auto-reset saat user baru masukin NIM
-- **Kode:** `src/store/useKioskStore.ts`, `src/features/kiosk/KioskCategorySelect.tsx`
-
-### **Phase 2.2: Improvements UX & Antarmuka**
-- **Progress Indicator:** Menampilkan langkah 1-5 di header kiosk
-- **Toast Notifications:** Notifikasi sukses/error yang otomatis menghilang (3 detik)
-- **Global Toast Route:** Menampilkan notifikasi dari mana pun di aplikasi
-- **Kode:** `src/layouts/KioskLayout.tsx`, `src/utils/toast.ts`, `src/App.tsx`
-
-### **Phase 2.3: Data & Backend Reliability**
-- **Remove Mock Data:** Dashboard sepenuhnya pakai API nyata dari backend
-- **Type-Safe Queries:** React Query tanpa `placeholderData` mock
-- **Kode:** `src/features/admin/DashboardPage.tsx`
-
-### **Phase 2.4: Features untuk Expo 1 Hari**
-- **Ranking Juara 1/2/3:** Terdapat di tabel rekap dengan warna emas/perak/perunggu
-- **Status Filter:** Filter tim berdasarkan status (PENDING/APPROVED/REJECTED/ALL)
-- **Aksi Tim:** Tombol Approve/Tolak per tim di halaman rekap
-- **Export Excel:** Men-ekspor semua data termasuk rank dan status
-- **Cari & Sort:** Search dan sorting kolom di tabel rekap
-- **Kode:** `src/features/admin/RecapPage.tsx`
+> Route admin diproteksi oleh `ProtectedRoute` (cek token/session di store). Token disimpan di `localStorage` key `zescore_token`.
 
 ---
 
-## 🛠️ Maintenance & Code Quality
+## Alur Kiosk (Cara Kerja)
 
-### **TypeScript Strict Mode**
-- `"strict": true` telah ditambahkan ke `tsconfig.app.json`
-- Mencegah `any`, `noImplicitAny`, dan pengelolaan null yang tidak tepat
+1. User buka `/kiosk`.
+2. Sistem cek status kiosk ke backend (`/kiosk/status`). Jika ditutup, tampilkan pesan terkunci.
+3. Penilai input NIM/NIDN (`/kiosk/check-identity`).
+4. Pilih tim dari grid (`/kiosk/teams`).
+5. Sistem cek kategori tersisa (`/kiosk/check-remaining`).
+6. **Mahasiswa**: pilih kategori POSTER/PRODUCT lalu vote (`/kiosk/vote-student`).  
+   - Total 2 voucher global (1 per kategori). Bisa dipakai di tim berbeda.
+7. **Dosen**: input nilai 0–100 per kategori (`/kiosk/score-lecturer`).
+8. Selesai → kembali ke pilih tim / reset sesuai kondisi.
 
-### **ESLint & Coding Standards**
-- Konfigurasi ESLint terbaru dengan `eslint-plugin-react-hooks`
-- Global ignores untuk `dist` folder
-- Menjamin code quality standar modern React 19
-
-### **Documentasi**
-- README telah diperbarui dengan dokumentasi lengkap fitur Phase 2
-- Setiap fitur telah didokumentasikan dengan kode location
+UI menampilkan nama tim sebagai: **`NamaTim | NamaProject`** (jika project ada).
 
 ---
 
-## ⚠️ Catatan Penting
+## Fitur Admin
 
-- Pastikan **backend sudah berjalan** sebelum membuka frontend.
-- File `.env` **tidak boleh** di-_commit_ ke repository. Pastikan sudah terdaftar di `.gitignore`.
+### Dashboard
+- Total tim, total vote, total assessor, rata-rata nilai.
+- Chart bar nilai per stand & vote per stand.
+- Pie distribusi partisipasi.
+- Kontrol buka/tutup kiosk.
+- Mode demo (aktif/nonaktif, seed, reset data demo).
+
+### Manajemen Tim
+- CRUD tim manual.
+- Lihat submission pendaftaran masuk.
+- Approve/Reject submission.
+- Edit nomor stand.
+- Hapus permanen (dengan konfirmasi).
+
+### Manajemen Penilai (Users)
+- CRUD user mahasiswa/dosen.
+- **Import CSV/Excel**:
+  - Pilih tipe: Mahasiswa / Dosen
+  - Download template
+  - Preview data
+  - Validasi header
+  - Duplikat (NIM/NIDN) otomatis dilewati + ditampilkan nama/ID-nya
+  - Error per baris ditampilkan
+
+### Rekap
+- Ranking juara (berdasarkan nilai dosen).
+- Favorit poster/product/overall (berdasarkan vote).
+- Export Excel.
+
+---
+
+## Deploy ke Vercel (Recommended)
+
+Frontend ZeScore dirancang untuk di-deploy di **Vercel** (bukan Docker/Nginx). Repo sudah menyertakan `vercel.json` untuk SPA rewrite.
+
+### 1) Push ke GitHub
+```bash
+git add -A
+git commit -m "chore: siap deploy vercel"
+git push origin main
+```
+
+### 2) Import ke Vercel
+- Login ke [vercel.com](https://vercel.com).
+- **Add New Project → Import Git Repository** → pilih `zescore`.
+- Pilih folder root = `zescore-frontend`.
+- Framework preset: **Vite** (terdeteksi otomatis).
+
+### 3) Set Environment Variable di Vercel
+Di dashboard project Vercel:
+- **Settings → Environment Variables**
+- Tambahkan `VITE_API_BASE_URL` = `https://api.domain-anda.com/api/v1` (atau `http://localhost:3000/api/v1` untuk uji coba).
+- Terapkan ke semua Environment (Production, Preview, Development).
+- **Redeploy** Production.
+
+### 4) Update rutin (via Git)
+Setiap push ke branch `main` akan otomatis trigger redeploy di Vercel.  
+Untuk versi stabil, gunakan tag:
+```bash
+git checkout v2.6.3
+git push origin main
+```
+
+## Integrasi dengan Backend
+
+Pastikan:
+1. `VITE_API_BASE_URL` mengarah ke backend yang benar (`/api/v1`).
+2. CORS backend mengizinkan origin frontend (domain/localhost).
+3. Endpoint backend sudah up-to-date (mis. untuk fitur import CSV butuh backend v2.6.1+, tampilan nama project kiosk butuh backend v2.6.3+).
+
+Kompatibilitas yang perlu diperhatikan:
+- **v2.6.1**: fitur import CSV butuh endpoint backend `POST /admin/users/import`.
+- **v2.6.3**: tampilan `NamaTim | NamaProject` butuh field `submission.productName` dari `GET /kiosk/teams`.
+
+---
+
+## Troubleshooting
+
+### Halaman blank / error fetch API
+- Cek `VITE_API_BASE_URL` di `.env` (dev) atau di env Vercel (production).
+- Cek backend `/health`.
+- Cek CORS backend.
+
+### Login admin gagal
+- Pastikan backend jalan.
+- Pastikan seed/admin user ada.
+- Cek response network di DevTools.
+
+### Import CSV gagal
+- Pastikan backend sudah >= v2.6.1.
+- Pastikan header CSV persis sesuai template.
+- Cek pesan error di modal.
+
+### Nama project tidak muncul di kiosk
+- Pastikan backend sudah >= v2.6.3 (endpoint `/kiosk/teams` menyertakan `submission.productName`).
+- Tim manual/legacy tanpa submission memang hanya menampilkan nama tim.
+
+### Setelah deploy, perubahan tidak muncul
+- Pastikan redeploy di Vercel (atau build ulang `npm run build` jika static deploy).
+- Clear cache browser / hard refresh (Ctrl+F5).
+
+---
+
+## Lisensi
+
+Internal project Zetech / PT3 Expo.
